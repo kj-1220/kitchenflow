@@ -1,0 +1,705 @@
+{
+  "pages_checked": 72,
+  "geometry": [
+    {
+      "cuisine": "Indian",
+      "width": 1440,
+      "path": "/simulation",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 1440,
+      "path": "/menu",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 1440,
+      "path": "/kitchen",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 1440,
+      "path": "/traffic",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false,
+      "chart": {
+        "percent_overlap": false,
+        "hour_overlap": false,
+        "bars_contained": true
+      }
+    },
+    {
+      "cuisine": "Indian",
+      "width": 1024,
+      "path": "/simulation",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 1024,
+      "path": "/menu",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 1024,
+      "path": "/kitchen",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 1024,
+      "path": "/traffic",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false,
+      "chart": {
+        "percent_overlap": false,
+        "hour_overlap": false,
+        "bars_contained": true
+      }
+    },
+    {
+      "cuisine": "Indian",
+      "width": 900,
+      "path": "/simulation",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 900,
+      "path": "/menu",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 900,
+      "path": "/kitchen",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 900,
+      "path": "/traffic",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false,
+      "chart": {
+        "percent_overlap": false,
+        "hour_overlap": false,
+        "bars_contained": true
+      }
+    },
+    {
+      "cuisine": "Indian",
+      "width": 850,
+      "path": "/simulation",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 850,
+      "path": "/menu",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 850,
+      "path": "/kitchen",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 850,
+      "path": "/traffic",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false,
+      "chart": {
+        "percent_overlap": false,
+        "hour_overlap": false,
+        "bars_contained": true
+      }
+    },
+    {
+      "cuisine": "Indian",
+      "width": 768,
+      "path": "/simulation",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 768,
+      "path": "/menu",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 768,
+      "path": "/kitchen",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 768,
+      "path": "/traffic",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false,
+      "chart": {
+        "percent_overlap": false,
+        "hour_overlap": false,
+        "bars_contained": true
+      }
+    },
+    {
+      "cuisine": "Indian",
+      "width": 700,
+      "path": "/simulation",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 700,
+      "path": "/menu",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 700,
+      "path": "/kitchen",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 700,
+      "path": "/traffic",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false,
+      "chart": {
+        "percent_overlap": false,
+        "hour_overlap": false,
+        "bars_contained": true
+      }
+    },
+    {
+      "cuisine": "Indian",
+      "width": 650,
+      "path": "/simulation",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 650,
+      "path": "/menu",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 650,
+      "path": "/kitchen",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 650,
+      "path": "/traffic",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false,
+      "chart": {
+        "percent_overlap": false,
+        "hour_overlap": false,
+        "bars_contained": true
+      }
+    },
+    {
+      "cuisine": "Indian",
+      "width": 390,
+      "path": "/simulation",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 390,
+      "path": "/menu",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 390,
+      "path": "/kitchen",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 390,
+      "path": "/traffic",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false,
+      "chart": {
+        "percent_overlap": false,
+        "hour_overlap": false,
+        "bars_contained": true
+      }
+    },
+    {
+      "cuisine": "Indian",
+      "width": 320,
+      "path": "/simulation",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 320,
+      "path": "/menu",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 320,
+      "path": "/kitchen",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "Indian",
+      "width": 320,
+      "path": "/traffic",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false,
+      "chart": {
+        "percent_overlap": false,
+        "hour_overlap": false,
+        "bars_contained": true
+      }
+    },
+    {
+      "cuisine": "American",
+      "width": 1440,
+      "path": "/simulation",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 1440,
+      "path": "/menu",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 1440,
+      "path": "/kitchen",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 1440,
+      "path": "/traffic",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false,
+      "chart": {
+        "percent_overlap": false,
+        "hour_overlap": false,
+        "bars_contained": true
+      }
+    },
+    {
+      "cuisine": "American",
+      "width": 1024,
+      "path": "/simulation",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 1024,
+      "path": "/menu",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 1024,
+      "path": "/kitchen",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 1024,
+      "path": "/traffic",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false,
+      "chart": {
+        "percent_overlap": false,
+        "hour_overlap": false,
+        "bars_contained": true
+      }
+    },
+    {
+      "cuisine": "American",
+      "width": 900,
+      "path": "/simulation",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 900,
+      "path": "/menu",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 900,
+      "path": "/kitchen",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 900,
+      "path": "/traffic",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false,
+      "chart": {
+        "percent_overlap": false,
+        "hour_overlap": false,
+        "bars_contained": true
+      }
+    },
+    {
+      "cuisine": "American",
+      "width": 850,
+      "path": "/simulation",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 850,
+      "path": "/menu",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 850,
+      "path": "/kitchen",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 850,
+      "path": "/traffic",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false,
+      "chart": {
+        "percent_overlap": false,
+        "hour_overlap": false,
+        "bars_contained": true
+      }
+    },
+    {
+      "cuisine": "American",
+      "width": 768,
+      "path": "/simulation",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 768,
+      "path": "/menu",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 768,
+      "path": "/kitchen",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 768,
+      "path": "/traffic",
+      "header_gap": 32,
+      "header_overlap": false,
+      "horizontal_overflow": false,
+      "chart": {
+        "percent_overlap": false,
+        "hour_overlap": false,
+        "bars_contained": true
+      }
+    },
+    {
+      "cuisine": "American",
+      "width": 700,
+      "path": "/simulation",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 700,
+      "path": "/menu",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 700,
+      "path": "/kitchen",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 700,
+      "path": "/traffic",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false,
+      "chart": {
+        "percent_overlap": false,
+        "hour_overlap": false,
+        "bars_contained": true
+      }
+    },
+    {
+      "cuisine": "American",
+      "width": 650,
+      "path": "/simulation",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 650,
+      "path": "/menu",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 650,
+      "path": "/kitchen",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 650,
+      "path": "/traffic",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false,
+      "chart": {
+        "percent_overlap": false,
+        "hour_overlap": false,
+        "bars_contained": true
+      }
+    },
+    {
+      "cuisine": "American",
+      "width": 390,
+      "path": "/simulation",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 390,
+      "path": "/menu",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 390,
+      "path": "/kitchen",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 390,
+      "path": "/traffic",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false,
+      "chart": {
+        "percent_overlap": false,
+        "hour_overlap": false,
+        "bars_contained": true
+      }
+    },
+    {
+      "cuisine": "American",
+      "width": 320,
+      "path": "/simulation",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 320,
+      "path": "/menu",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 320,
+      "path": "/kitchen",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false
+    },
+    {
+      "cuisine": "American",
+      "width": 320,
+      "path": "/traffic",
+      "header_gap": 24,
+      "header_overlap": false,
+      "horizontal_overflow": false,
+      "chart": {
+        "percent_overlap": false,
+        "hour_overlap": false,
+        "bars_contained": true
+      }
+    }
+  ],
+  "menu_grouping_search_and_expansion": true,
+  "javascript_errors": [],
+  "live_monitor": [
+    {
+      "width": 320,
+      "horizontal_overflow": false,
+      "controls_contained": true
+    },
+    {
+      "width": 390,
+      "horizontal_overflow": false,
+      "controls_contained": true
+    },
+    {
+      "width": 650,
+      "horizontal_overflow": false,
+      "controls_contained": true
+    },
+    {
+      "width": 768,
+      "horizontal_overflow": false,
+      "controls_contained": true
+    },
+    {
+      "width": 900,
+      "horizontal_overflow": false,
+      "controls_contained": true
+    },
+    {
+      "width": 1440,
+      "horizontal_overflow": false,
+      "controls_contained": true
+    }
+  ]
+}

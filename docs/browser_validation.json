@@ -1,0 +1,77 @@
+{
+  "summary": "Intake closed at 8:45 PM with 8 open tickets. Kitchen cleared at 9:20 PM. 72 kitchen tickets completed since opening: 10 dine-in + 62 online. 0 tickets reached their cancel / comp limit.",
+  "status_changes": [
+    {
+      "time": "5:00 PM",
+      "states": [
+        "Accepting Orders",
+        "Accepting Orders",
+        "Accepting Orders"
+      ]
+    },
+    {
+      "time": "5:05 PM",
+      "states": [
+        "Busy Mode",
+        "Busy Mode",
+        "Busy Mode"
+      ]
+    },
+    {
+      "time": "5:25 PM",
+      "states": [
+        "Accepting Orders",
+        "Accepting Orders",
+        "Accepting Orders"
+      ]
+    },
+    {
+      "time": "6:00 PM",
+      "states": [
+        "Busy Mode",
+        "Busy Mode",
+        "Busy Mode"
+      ]
+    },
+    {
+      "time": "8:45 PM",
+      "states": [
+        "Closed",
+        "Closed",
+        "Closed"
+      ]
+    }
+  ],
+  "normal_service_reopened_after_pause": false,
+  "scheduler_capacity_fixture_pause_and_recovery": true,
+  "fresh_service_randomness_after_reload": true,
+  "replay_preserves_randomness": true,
+  "startup_without_calibration": true,
+  "uncached_startup_seconds": 0.07,
+  "calibration_trials": 0,
+  "runtime_uses_matching_policy_or_baseline": true,
+  "cancel_comp_limits_visible": true,
+  "american_summary": "Intake closed at 9:45 PM with 1 open tickets. Kitchen cleared at 10:00 PM. 369 kitchen tickets completed since opening: 94 dine-in + 275 online. 0 tickets reached their cancel / comp limit. Weekend: Intake closed at 9:45 PM with 0 open tickets. Kitchen cleared at 10:00 PM. 358 kitchen tickets completed since opening: 216 dine-in + 142 online. 0 tickets reached their cancel / comp limit.",
+  "failed_plan_retry": true,
+  "restored_monitor_layout": true,
+  "task_workspace_tabs": true,
+  "partial_provider_failure_and_retry": true,
+  "failed_closure_preserves_applied_state": true,
+  "retry_after_kitchen_completion": true,
+  "busy_mode_provider_sources_visible": true,
+  "provider_documentation_links_in_footer": true,
+  "toast_data_tables_visible": true,
+  "navigation_pause_restore": true,
+  "next_service_and_closed_date": true,
+  "profile_switch_uses_profile_default_range": true,
+  "workload_chart_keeps_opening_history_in_bounds": true,
+  "scheduled_cutoff_logs_closure": true,
+  "mobile_pages": [
+    "Kitchen Monitor",
+    "Menu",
+    "Kitchen",
+    "Traffic",
+    "Documentation"
+  ],
+  "javascript_errors": []
+}

@@ -1,0 +1,12 @@
+.agents/
+.claude/
+.venv/
+app/data/calibration/
+details/
+dist/
+docs/
+presentation/
+scripts/
+tests/
+*.docx
+*.zip

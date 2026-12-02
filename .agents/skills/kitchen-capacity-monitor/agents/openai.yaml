@@ -1,0 +1,4 @@
+interface:
+  display_name: "Kitchen Capacity Monitor"
+  short_description: "Monitor capacity and verify platform notifications"
+  default_prompt: "Use $kitchen-capacity-monitor to inspect the KitchenFlow demo and report capacity notifications."

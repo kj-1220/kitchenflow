@@ -1,0 +1,810 @@
+[
+  {
+    "date": "2026-12-07",
+    "seed": 40,
+    "complete": true,
+    "policy": {
+      "overload_pct": 100,
+      "recovery_pct": 100,
+      "checks": 2,
+      "pause_pct": 100,
+      "pause_checks": 2
+    },
+    "policy_status": "scheduler_admission",
+    "backlog_at_intake_cutoff": 4,
+    "backlog_at_closing": 1,
+    "clearance": "9:05 PM",
+    "minutes_after_close": 5,
+    "cancel_comp_required": 0,
+    "completed_before_cancel_comp_limit": 68,
+    "accepted": 76,
+    "unavailable": 5,
+    "online_demand": {
+      "attempted": 73,
+      "accepted": 68,
+      "accepted_normal": 22,
+      "accepted_busy": 46,
+      "unavailable": 5,
+      "schedule_declined": 4,
+      "direct_pickup_refused": 2,
+      "closed": 1
+    },
+    "unseated_guests": 0,
+    "admission_refusals": {
+      "Incoming order would exceed its service limit": 1,
+      "Incoming order would delay an accepted commitment past its limit": 3
+    },
+    "max_chef_tasks_per_minute": 4,
+    "app_changes": 33,
+    "mean_ready_minutes": 40.4,
+    "max_ready_minutes": 74,
+    "tickets_at_least_90_minutes": 0,
+    "preparation_minutes": 331
+  },
+  {
+    "date": "2026-12-07",
+    "seed": 41,
+    "complete": true,
+    "policy": {
+      "overload_pct": 100,
+      "recovery_pct": 100,
+      "checks": 2,
+      "pause_pct": 100,
+      "pause_checks": 2
+    },
+    "policy_status": "scheduler_admission",
+    "backlog_at_intake_cutoff": 4,
+    "backlog_at_closing": 2,
+    "clearance": "9:15 PM",
+    "minutes_after_close": 15,
+    "cancel_comp_required": 0,
+    "completed_before_cancel_comp_limit": 54,
+    "accepted": 71,
+    "unavailable": 10,
+    "online_demand": {
+      "attempted": 74,
+      "accepted": 64,
+      "accepted_normal": 35,
+      "accepted_busy": 29,
+      "unavailable": 10,
+      "schedule_declined": 8,
+      "direct_pickup_refused": 3,
+      "closed": 2
+    },
+    "unseated_guests": 2,
+    "admission_refusals": {
+      "Incoming order would exceed its service limit": 4,
+      "Incoming order would delay an accepted commitment past its limit": 4
+    },
+    "max_chef_tasks_per_minute": 4,
+    "app_changes": 48,
+    "mean_ready_minutes": 45.3,
+    "max_ready_minutes": 81,
+    "tickets_at_least_90_minutes": 0,
+    "preparation_minutes": 333
+  },
+  {
+    "date": "2026-12-07",
+    "seed": 42,
+    "complete": true,
+    "policy": {
+      "overload_pct": 100,
+      "recovery_pct": 100,
+      "checks": 2,
+      "pause_pct": 100,
+      "pause_checks": 2
+    },
+    "policy_status": "scheduler_admission",
+    "backlog_at_intake_cutoff": 7,
+    "backlog_at_closing": 2,
+    "clearance": "9:10 PM",
+    "minutes_after_close": 10,
+    "cancel_comp_required": 0,
+    "completed_before_cancel_comp_limit": 57,
+    "accepted": 66,
+    "unavailable": 6,
+    "online_demand": {
+      "attempted": 64,
+      "accepted": 58,
+      "accepted_normal": 37,
+      "accepted_busy": 21,
+      "unavailable": 6,
+      "schedule_declined": 6,
+      "direct_pickup_refused": 4
+    },
+    "unseated_guests": 0,
+    "admission_refusals": {
+      "Incoming order would delay an accepted commitment past its limit": 6
+    },
+    "max_chef_tasks_per_minute": 4,
+    "app_changes": 36,
+    "mean_ready_minutes": 37.0,
+    "max_ready_minutes": 61,
+    "tickets_at_least_90_minutes": 0,
+    "preparation_minutes": 327
+  },
+  {
+    "date": "2026-12-07",
+    "seed": 43,
+    "complete": true,
+    "policy": {
+      "overload_pct": 100,
+      "recovery_pct": 100,
+      "checks": 2,
+      "pause_pct": 100,
+      "pause_checks": 2
+    },
+    "policy_status": "scheduler_admission",
+    "backlog_at_intake_cutoff": 7,
+    "backlog_at_closing": 3,
+    "clearance": "9:10 PM",
+    "minutes_after_close": 10,
+    "cancel_comp_required": 0,
+    "completed_before_cancel_comp_limit": 60,
+    "accepted": 74,
+    "unavailable": 7,
+    "online_demand": {
+      "attempted": 77,
+      "accepted": 70,
+      "accepted_normal": 33,
+      "accepted_busy": 37,
+      "unavailable": 7,
+      "schedule_declined": 5,
+      "direct_pickup_refused": 2,
+      "closed": 2
+    },
+    "unseated_guests": 6,
+    "admission_refusals": {
+      "Incoming order would delay an accepted commitment past its limit": 5
+    },
+    "max_chef_tasks_per_minute": 4,
+    "app_changes": 18,
+    "mean_ready_minutes": 39.3,
+    "max_ready_minutes": 71,
+    "tickets_at_least_90_minutes": 0,
+    "preparation_minutes": 329
+  },
+  {
+    "date": "2026-12-07",
+    "seed": 44,
+    "complete": true,
+    "policy": {
+      "overload_pct": 100,
+      "recovery_pct": 100,
+      "checks": 2,
+      "pause_pct": 100,
+      "pause_checks": 2
+    },
+    "policy_status": "scheduler_admission",
+    "backlog_at_intake_cutoff": 6,
+    "backlog_at_closing": 3,
+    "clearance": "9:20 PM",
+    "minutes_after_close": 20,
+    "cancel_comp_required": 0,
+    "completed_before_cancel_comp_limit": 66,
+    "accepted": 73,
+    "unavailable": 1,
+    "online_demand": {
+      "attempted": 60,
+      "accepted": 59,
+      "accepted_normal": 20,
+      "accepted_busy": 39,
+      "unavailable": 1,
+      "schedule_declined": 1
+    },
+    "unseated_guests": 0,
+    "admission_refusals": {
+      "Incoming order would delay an accepted commitment past its limit": 1
+    },
+    "max_chef_tasks_per_minute": 4,
+    "app_changes": 30,
+    "mean_ready_minutes": 40.6,
+    "max_ready_minutes": 72,
+    "tickets_at_least_90_minutes": 0,
+    "preparation_minutes": 311
+  },
+  {
+    "date": "2026-12-07",
+    "seed": 45,
+    "complete": true,
+    "policy": {
+      "overload_pct": 100,
+      "recovery_pct": 100,
+      "checks": 2,
+      "pause_pct": 100,
+      "pause_checks": 2
+    },
+    "policy_status": "scheduler_admission",
+    "backlog_at_intake_cutoff": 6,
+    "backlog_at_closing": 4,
+    "clearance": "9:25 PM",
+    "minutes_after_close": 25,
+    "cancel_comp_required": 0,
+    "completed_before_cancel_comp_limit": 61,
+    "accepted": 74,
+    "unavailable": 7,
+    "online_demand": {
+      "attempted": 68,
+      "accepted": 61,
+      "accepted_normal": 29,
+      "accepted_busy": 32,
+      "unavailable": 7,
+      "schedule_declined": 6,
+      "direct_pickup_refused": 1,
+      "closed": 1
+    },
+    "unseated_guests": 0,
+    "admission_refusals": {
+      "Incoming order would delay an accepted commitment past its limit": 6
+    },
+    "max_chef_tasks_per_minute": 4,
+    "app_changes": 18,
+    "mean_ready_minutes": 38.2,
+    "max_ready_minutes": 60,
+    "tickets_at_least_90_minutes": 0,
+    "preparation_minutes": 314
+  },
+  {
+    "date": "2026-12-07",
+    "seed": 46,
+    "complete": true,
+    "policy": {
+      "overload_pct": 100,
+      "recovery_pct": 100,
+      "checks": 2,
+      "pause_pct": 100,
+      "pause_checks": 2
+    },
+    "policy_status": "scheduler_admission",
+    "backlog_at_intake_cutoff": 2,
+    "backlog_at_closing": 2,
+    "clearance": "9:15 PM",
+    "minutes_after_close": 15,
+    "cancel_comp_required": 0,
+    "completed_before_cancel_comp_limit": 53,
+    "accepted": 58,
+    "unavailable": 6,
+    "online_demand": {
+      "attempted": 53,
+      "accepted": 47,
+      "accepted_normal": 22,
+      "accepted_busy": 25,
+      "unavailable": 6,
+      "schedule_declined": 4,
+      "closed": 2
+    },
+    "unseated_guests": 0,
+    "admission_refusals": {
+      "Incoming order would delay an accepted commitment past its limit": 4
+    },
+    "max_chef_tasks_per_minute": 4,
+    "app_changes": 30,
+    "mean_ready_minutes": 35.7,
+    "max_ready_minutes": 54,
+    "tickets_at_least_90_minutes": 0,
+    "preparation_minutes": 360
+  },
+  {
+    "date": "2026-12-07",
+    "seed": 47,
+    "complete": true,
+    "policy": {
+      "overload_pct": 100,
+      "recovery_pct": 100,
+      "checks": 2,
+      "pause_pct": 100,
+      "pause_checks": 2
+    },
+    "policy_status": "scheduler_admission",
+    "backlog_at_intake_cutoff": 5,
+    "backlog_at_closing": 2,
+    "clearance": "9:20 PM",
+    "minutes_after_close": 20,
+    "cancel_comp_required": 0,
+    "completed_before_cancel_comp_limit": 66,
+    "accepted": 73,
+    "unavailable": 7,
+    "online_demand": {
+      "attempted": 68,
+      "accepted": 61,
+      "accepted_normal": 22,
+      "accepted_busy": 39,
+      "unavailable": 7,
+      "schedule_declined": 7,
+      "direct_pickup_refused": 2
+    },
+    "unseated_guests": 0,
+    "admission_refusals": {
+      "Incoming order would delay an accepted commitment past its limit": 6,
+      "Incoming order would exceed its service limit": 1
+    },
+    "max_chef_tasks_per_minute": 4,
+    "app_changes": 36,
+    "mean_ready_minutes": 35.7,
+    "max_ready_minutes": 60,
+    "tickets_at_least_90_minutes": 0,
+    "preparation_minutes": 329
+  },
+  {
+    "date": "2026-12-07",
+    "seed": 48,
+    "complete": true,
+    "policy": {
+      "overload_pct": 100,
+      "recovery_pct": 100,
+      "checks": 2,
+      "pause_pct": 100,
+      "pause_checks": 2
+    },
+    "policy_status": "scheduler_admission",
+    "backlog_at_intake_cutoff": 6,
+    "backlog_at_closing": 3,
+    "clearance": "9:25 PM",
+    "minutes_after_close": 25,
+    "cancel_comp_required": 0,
+    "completed_before_cancel_comp_limit": 53,
+    "accepted": 66,
+    "unavailable": 5,
+    "online_demand": {
+      "attempted": 60,
+      "accepted": 55,
+      "accepted_normal": 24,
+      "accepted_busy": 31,
+      "unavailable": 5,
+      "schedule_declined": 1,
+      "closed": 4,
+      "direct_pickup_refused": 1
+    },
+    "unseated_guests": 0,
+    "admission_refusals": {
+      "Incoming order would delay an accepted commitment past its limit": 1
+    },
+    "max_chef_tasks_per_minute": 4,
+    "app_changes": 24,
+    "mean_ready_minutes": 43.8,
+    "max_ready_minutes": 65,
+    "tickets_at_least_90_minutes": 0,
+    "preparation_minutes": 324
+  },
+  {
+    "date": "2026-12-07",
+    "seed": 49,
+    "complete": true,
+    "policy": {
+      "overload_pct": 100,
+      "recovery_pct": 100,
+      "checks": 2,
+      "pause_pct": 100,
+      "pause_checks": 2
+    },
+    "policy_status": "scheduler_admission",
+    "backlog_at_intake_cutoff": 4,
+    "backlog_at_closing": 3,
+    "clearance": "9:25 PM",
+    "minutes_after_close": 25,
+    "cancel_comp_required": 0,
+    "completed_before_cancel_comp_limit": 56,
+    "accepted": 66,
+    "unavailable": 17,
+    "online_demand": {
+      "attempted": 74,
+      "accepted": 57,
+      "accepted_normal": 27,
+      "accepted_busy": 30,
+      "unavailable": 17,
+      "schedule_declined": 14,
+      "direct_pickup_refused": 4,
+      "closed": 3
+    },
+    "unseated_guests": 0,
+    "admission_refusals": {
+      "Incoming order would delay an accepted commitment past its limit": 14
+    },
+    "max_chef_tasks_per_minute": 4,
+    "app_changes": 21,
+    "mean_ready_minutes": 35.4,
+    "max_ready_minutes": 53,
+    "tickets_at_least_90_minutes": 0,
+    "preparation_minutes": 339
+  },
+  {
+    "date": "2026-12-14",
+    "seed": 40,
+    "complete": true,
+    "policy": {
+      "overload_pct": 100,
+      "recovery_pct": 100,
+      "checks": 2,
+      "pause_pct": 100,
+      "pause_checks": 2
+    },
+    "policy_status": "scheduler_admission",
+    "backlog_at_intake_cutoff": 7,
+    "backlog_at_closing": 4,
+    "clearance": "9:20 PM",
+    "minutes_after_close": 20,
+    "cancel_comp_required": 0,
+    "completed_before_cancel_comp_limit": 71,
+    "accepted": 77,
+    "unavailable": 9,
+    "online_demand": {
+      "attempted": 75,
+      "accepted": 66,
+      "accepted_normal": 24,
+      "accepted_busy": 42,
+      "unavailable": 9,
+      "schedule_declined": 8,
+      "direct_pickup_refused": 2,
+      "closed": 1
+    },
+    "unseated_guests": 0,
+    "admission_refusals": {
+      "Incoming order would delay an accepted commitment past its limit": 8
+    },
+    "max_chef_tasks_per_minute": 4,
+    "app_changes": 24,
+    "mean_ready_minutes": 39.6,
+    "max_ready_minutes": 59,
+    "tickets_at_least_90_minutes": 0,
+    "preparation_minutes": 331
+  },
+  {
+    "date": "2026-12-14",
+    "seed": 41,
+    "complete": true,
+    "policy": {
+      "overload_pct": 100,
+      "recovery_pct": 100,
+      "checks": 2,
+      "pause_pct": 100,
+      "pause_checks": 2
+    },
+    "policy_status": "scheduler_admission",
+    "backlog_at_intake_cutoff": 3,
+    "backlog_at_closing": 0,
+    "clearance": "9:00 PM",
+    "minutes_after_close": 0,
+    "cancel_comp_required": 0,
+    "completed_before_cancel_comp_limit": 52,
+    "accepted": 68,
+    "unavailable": 19,
+    "online_demand": {
+      "attempted": 77,
+      "accepted": 58,
+      "accepted_normal": 25,
+      "accepted_busy": 33,
+      "unavailable": 19,
+      "schedule_declined": 17,
+      "direct_pickup_refused": 1,
+      "closed": 2
+    },
+    "unseated_guests": 0,
+    "admission_refusals": {
+      "Incoming order would delay an accepted commitment past its limit": 17
+    },
+    "max_chef_tasks_per_minute": 4,
+    "app_changes": 24,
+    "mean_ready_minutes": 42.8,
+    "max_ready_minutes": 63,
+    "tickets_at_least_90_minutes": 0,
+    "preparation_minutes": 333
+  },
+  {
+    "date": "2026-12-14",
+    "seed": 42,
+    "complete": true,
+    "policy": {
+      "overload_pct": 100,
+      "recovery_pct": 100,
+      "checks": 2,
+      "pause_pct": 100,
+      "pause_checks": 2
+    },
+    "policy_status": "scheduler_admission",
+    "backlog_at_intake_cutoff": 10,
+    "backlog_at_closing": 7,
+    "clearance": "9:30 PM",
+    "minutes_after_close": 30,
+    "cancel_comp_required": 0,
+    "completed_before_cancel_comp_limit": 51,
+    "accepted": 67,
+    "unavailable": 10,
+    "online_demand": {
+      "attempted": 70,
+      "accepted": 60,
+      "accepted_normal": 25,
+      "accepted_busy": 35,
+      "unavailable": 10,
+      "schedule_declined": 8,
+      "closed": 2
+    },
+    "unseated_guests": 0,
+    "admission_refusals": {
+      "Incoming order would exceed its service limit": 2,
+      "Incoming order would delay an accepted commitment past its limit": 6
+    },
+    "max_chef_tasks_per_minute": 4,
+    "app_changes": 24,
+    "mean_ready_minutes": 48.4,
+    "max_ready_minutes": 85,
+    "tickets_at_least_90_minutes": 0,
+    "preparation_minutes": 327
+  },
+  {
+    "date": "2026-12-14",
+    "seed": 43,
+    "complete": true,
+    "policy": {
+      "overload_pct": 100,
+      "recovery_pct": 100,
+      "checks": 2,
+      "pause_pct": 100,
+      "pause_checks": 2
+    },
+    "policy_status": "scheduler_admission",
+    "backlog_at_intake_cutoff": 11,
+    "backlog_at_closing": 7,
+    "clearance": "9:35 PM",
+    "minutes_after_close": 35,
+    "cancel_comp_required": 0,
+    "completed_before_cancel_comp_limit": 79,
+    "accepted": 86,
+    "unavailable": 11,
+    "online_demand": {
+      "attempted": 81,
+      "accepted": 70,
+      "accepted_normal": 22,
+      "accepted_busy": 48,
+      "unavailable": 11,
+      "schedule_declined": 10,
+      "closed": 1
+    },
+    "unseated_guests": 0,
+    "admission_refusals": {
+      "Incoming order would delay an accepted commitment past its limit": 9,
+      "Incoming order would exceed its service limit": 1
+    },
+    "max_chef_tasks_per_minute": 4,
+    "app_changes": 18,
+    "mean_ready_minutes": 44.4,
+    "max_ready_minutes": 77,
+    "tickets_at_least_90_minutes": 0,
+    "preparation_minutes": 329
+  },
+  {
+    "date": "2026-12-14",
+    "seed": 44,
+    "complete": true,
+    "policy": {
+      "overload_pct": 100,
+      "recovery_pct": 100,
+      "checks": 2,
+      "pause_pct": 100,
+      "pause_checks": 2
+    },
+    "policy_status": "scheduler_admission",
+    "backlog_at_intake_cutoff": 5,
+    "backlog_at_closing": 4,
+    "clearance": "9:15 PM",
+    "minutes_after_close": 15,
+    "cancel_comp_required": 0,
+    "completed_before_cancel_comp_limit": 58,
+    "accepted": 67,
+    "unavailable": 14,
+    "online_demand": {
+      "attempted": 70,
+      "accepted": 56,
+      "accepted_normal": 19,
+      "accepted_busy": 37,
+      "unavailable": 14,
+      "schedule_declined": 11,
+      "direct_pickup_refused": 2,
+      "closed": 3
+    },
+    "unseated_guests": 3,
+    "admission_refusals": {
+      "Incoming order would delay an accepted commitment past its limit": 11
+    },
+    "max_chef_tasks_per_minute": 4,
+    "app_changes": 24,
+    "mean_ready_minutes": 38.7,
+    "max_ready_minutes": 70,
+    "tickets_at_least_90_minutes": 0,
+    "preparation_minutes": 311
+  },
+  {
+    "date": "2026-12-14",
+    "seed": 45,
+    "complete": true,
+    "policy": {
+      "overload_pct": 100,
+      "recovery_pct": 100,
+      "checks": 2,
+      "pause_pct": 100,
+      "pause_checks": 2
+    },
+    "policy_status": "scheduler_admission",
+    "backlog_at_intake_cutoff": 4,
+    "backlog_at_closing": 1,
+    "clearance": "9:10 PM",
+    "minutes_after_close": 10,
+    "cancel_comp_required": 0,
+    "completed_before_cancel_comp_limit": 59,
+    "accepted": 72,
+    "unavailable": 2,
+    "online_demand": {
+      "attempted": 66,
+      "accepted": 64,
+      "accepted_normal": 30,
+      "accepted_busy": 34,
+      "unavailable": 2,
+      "schedule_declined": 2
+    },
+    "unseated_guests": 0,
+    "admission_refusals": {
+      "Incoming order would delay an accepted commitment past its limit": 2
+    },
+    "max_chef_tasks_per_minute": 4,
+    "app_changes": 21,
+    "mean_ready_minutes": 37.3,
+    "max_ready_minutes": 58,
+    "tickets_at_least_90_minutes": 0,
+    "preparation_minutes": 314
+  },
+  {
+    "date": "2026-12-14",
+    "seed": 46,
+    "complete": true,
+    "policy": {
+      "overload_pct": 100,
+      "recovery_pct": 100,
+      "checks": 2,
+      "pause_pct": 100,
+      "pause_checks": 2
+    },
+    "policy_status": "scheduler_admission",
+    "backlog_at_intake_cutoff": 4,
+    "backlog_at_closing": 1,
+    "clearance": "9:05 PM",
+    "minutes_after_close": 5,
+    "cancel_comp_required": 0,
+    "completed_before_cancel_comp_limit": 60,
+    "accepted": 66,
+    "unavailable": 0,
+    "online_demand": {
+      "attempted": 59,
+      "accepted": 59,
+      "accepted_normal": 26,
+      "accepted_busy": 33
+    },
+    "unseated_guests": 2,
+    "admission_refusals": {},
+    "max_chef_tasks_per_minute": 4,
+    "app_changes": 24,
+    "mean_ready_minutes": 37.6,
+    "max_ready_minutes": 58,
+    "tickets_at_least_90_minutes": 0,
+    "preparation_minutes": 360
+  },
+  {
+    "date": "2026-12-14",
+    "seed": 47,
+    "complete": true,
+    "policy": {
+      "overload_pct": 100,
+      "recovery_pct": 100,
+      "checks": 2,
+      "pause_pct": 100,
+      "pause_checks": 2
+    },
+    "policy_status": "scheduler_admission",
+    "backlog_at_intake_cutoff": 10,
+    "backlog_at_closing": 6,
+    "clearance": "9:40 PM",
+    "minutes_after_close": 40,
+    "cancel_comp_required": 0,
+    "completed_before_cancel_comp_limit": 68,
+    "accepted": 73,
+    "unavailable": 9,
+    "online_demand": {
+      "attempted": 70,
+      "accepted": 61,
+      "accepted_normal": 22,
+      "accepted_busy": 39,
+      "unavailable": 9,
+      "schedule_declined": 7,
+      "direct_pickup_refused": 1,
+      "closed": 2
+    },
+    "unseated_guests": 0,
+    "admission_refusals": {
+      "Incoming order would delay an accepted commitment past its limit": 7
+    },
+    "max_chef_tasks_per_minute": 4,
+    "app_changes": 24,
+    "mean_ready_minutes": 45.5,
+    "max_ready_minutes": 72,
+    "tickets_at_least_90_minutes": 0,
+    "preparation_minutes": 329
+  },
+  {
+    "date": "2026-12-14",
+    "seed": 48,
+    "complete": true,
+    "policy": {
+      "overload_pct": 100,
+      "recovery_pct": 100,
+      "checks": 2,
+      "pause_pct": 100,
+      "pause_checks": 2
+    },
+    "policy_status": "scheduler_admission",
+    "backlog_at_intake_cutoff": 5,
+    "backlog_at_closing": 4,
+    "clearance": "9:20 PM",
+    "minutes_after_close": 20,
+    "cancel_comp_required": 0,
+    "completed_before_cancel_comp_limit": 60,
+    "accepted": 70,
+    "unavailable": 2,
+    "online_demand": {
+      "attempted": 65,
+      "accepted": 63,
+      "accepted_normal": 20,
+      "accepted_busy": 43,
+      "unavailable": 2,
+      "schedule_declined": 1,
+      "closed": 1
+    },
+    "unseated_guests": 0,
+    "admission_refusals": {
+      "Incoming order would delay an accepted commitment past its limit": 1
+    },
+    "max_chef_tasks_per_minute": 4,
+    "app_changes": 24,
+    "mean_ready_minutes": 39.0,
+    "max_ready_minutes": 55,
+    "tickets_at_least_90_minutes": 0,
+    "preparation_minutes": 324
+  },
+  {
+    "date": "2026-12-14",
+    "seed": 49,
+    "complete": true,
+    "policy": {
+      "overload_pct": 100,
+      "recovery_pct": 100,
+      "checks": 2,
+      "pause_pct": 100,
+      "pause_checks": 2
+    },
+    "policy_status": "scheduler_admission",
+    "backlog_at_intake_cutoff": 3,
+    "backlog_at_closing": 1,
+    "clearance": "9:25 PM",
+    "minutes_after_close": 25,
+    "cancel_comp_required": 0,
+    "completed_before_cancel_comp_limit": 61,
+    "accepted": 70,
+    "unavailable": 9,
+    "online_demand": {
+      "attempted": 64,
+      "accepted": 55,
+      "accepted_normal": 32,
+      "accepted_busy": 23,
+      "unavailable": 9,
+      "schedule_declined": 8,
+      "closed": 1
+    },
+    "unseated_guests": 0,
+    "admission_refusals": {
+      "Incoming order would delay an accepted commitment past its limit": 8
+    },
+    "max_chef_tasks_per_minute": 4,
+    "app_changes": 33,
+    "mean_ready_minutes": 35.1,
+    "max_ready_minutes": 59,
+    "tickets_at_least_90_minutes": 0,
+    "preparation_minutes": 339
+  }
+]

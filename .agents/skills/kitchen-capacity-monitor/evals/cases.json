@@ -1,0 +1,66 @@
+[
+  {
+    "name": "empty kitchen",
+    "config": {
+      "daily_covers": 0,
+      "pickup_orders": 0,
+      "delivery_orders": 0,
+      "service_date": "2026-11-14",
+      "intervention": "pause"
+    },
+    "steps": 60,
+    "final_state": "NORMAL",
+    "required_states": [],
+    "receipt_count": 0
+  },
+  {
+    "name": "American rush and recovery",
+    "config": {
+      "cuisine": "American",
+      "seed": 42,
+      "service_date": "2026-11-14",
+      "intervention": "pause"
+    },
+    "steps": 200,
+    "final_state": "NORMAL",
+    "required_states": [
+      "OVERLOADED",
+      "NORMAL"
+    ],
+    "receipt_count": 2
+  },
+  {
+    "name": "Prior-year Indian Saturday at closing",
+    "config": {
+      "cuisine": "Indian",
+      "seed": 42,
+      "service_date": "2026-11-14",
+      "intervention": "monitor"
+    },
+    "steps": 48,
+    "final_state": "RECOVERING",
+    "required_states": [
+      "OVERLOADED"
+    ],
+    "receipt_count": 1
+  },
+  {
+    "name": "Indian lighter demand drains after closing",
+    "config": {
+      "cuisine": "Indian",
+      "seed": 42,
+      "daily_covers": 24,
+      "pickup_orders": 12,
+      "delivery_orders": 18,
+      "service_date": "2026-11-14",
+      "intervention": "monitor"
+    },
+    "steps": 100,
+    "final_state": "NORMAL",
+    "required_states": [
+      "OVERLOADED",
+      "NORMAL"
+    ],
+    "receipt_count": 2
+  }
+]

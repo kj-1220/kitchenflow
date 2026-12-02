@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>KitchenFlow</title>
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="stylesheet" href="/static/app.css?v=20261202-closing-cutoffs" />
+  </head>
+  <body>
+    <main>
+      <header class="app-bar">
+        <div class="wordmark">Kitchen<span>Flow</span></div>
+        <nav class="page-nav" aria-label="Pages">
+          <a data-page="simulation" href="/simulation">Kitchen Monitor</a
+          ><a data-page="menu" href="/menu">Menu</a>
+          <a data-page="kitchen" href="/kitchen">Kitchen</a
+          ><a data-page="traffic" href="/traffic">Traffic</a>
+        </nav>
+        <div
+          class="restaurant-switch"
+          role="radiogroup"
+          aria-label="Kitchen profile"
+        >
+          <label
+            ><input type="radio" name="restaurant" value="American" /><span
+              >American</span
+            ></label
+          >
+          <label
+            ><input
+              type="radio"
+              name="restaurant"
+              value="Indian"
+              checked
+            /><span>Indian</span></label
+          >
+        </div>
+      </header>
+      <p id="load-error" role="alert" hidden></p>
+      <section id="page-simulation" aria-label="Kitchen Monitor">
+        <figure
+          class="workflow-overview"
+          aria-label="KitchenFlow operating workflow"
+        >
+          <ol class="workflow-diagram">
+            <li>
+              <strong>Incoming Orders</strong>
+              <p>Dine-in · Pickup · Delivery</p>
+              <span id="flow-orders" class="flow-state"
+                >Awaiting orders</span
+              >
+            </li>
+            <li>
+              <strong>Kitchen Capacity</strong>
+              <p>Cooks · Equipment · Prepared Ingredients</p>
+              <span id="flow-kitchen" class="flow-state">Awaiting service</span>
+            </li>
+            <li>
+              <strong>Monitoring Agent</strong>
+              <p>Compare workload with available capacity</p>
+              <span id="flow-agent" class="flow-state"
+                >Ready to monitor</span
+              >
+            </li>
+            <li>
+              <strong>Delivery App Status</strong>
+              <p>DoorDash · Uber Eats · Grubhub</p>
+              <span id="flow-notifications" class="flow-state"
+                >Awaiting service</span
+              >
+            </li>
+          </ol>
+        </figure>
+        <p id="status" role="status" hidden></p>
+        <section id="live-overview" aria-label="Service monitor" hidden>
+          <section id="closing" hidden aria-labelledby="closing-title">
+            <h2 id="closing-title">Service Complete</h2>
+            <p id="closing-summary" role="status"></p>
+            <dl id="closing-outcomes" class="completion-outcomes" hidden></dl>
+            <div id="closing-actions" class="playback-actions" aria-label="Completed service actions">
+              <button id="return-to-setup" type="button">Return to Run Menu</button>
+            </div>
+          </section>
+          <div class="playback-strip" id="playback-strip">
+            <div class="playback-time">
+              <span id="mode">Paused</span><strong id="clock">5:00 PM</strong>
+            </div>
+            <div class="playback-timeline">
+              <span id="phase"></span
+              ><progress
+                id="progress"
+                value="0"
+                max="60"
+                aria-label="Service progress"
+              ></progress>
+            </div>
+            <div
+              class="playback-actions"
+              role="group"
+              aria-label="Service playback"
+            >
+              <button id="play" type="button">Pause</button
+              ><button id="step" class="secondary" type="button">
+                Next 5 min
+              </button>
+              <label
+                >Speed<select id="speed">
+                  <option value="700">Standard</option>
+                  <option value="180">Fast</option>
+                  <option value="1500">Slow</option>
+                </select></label
+              >
+              <button id="edit-run" class="secondary" type="button">
+                Settings</button
+              ><button
+                id="replay"
+                class="secondary"
+                type="button"
+                title="Restart this same service, paused"
+              >
+                Replay
+              </button>
+            </div>
+          </div>
+          <section
+            class="delivery-status-panel"
+            aria-labelledby="delivery-status-title"
+          >
+            <h2 id="delivery-status-title">Delivery App Status</h2>
+            <div id="delivery-app-status" class="delivery-app-grid"></div>
+            <section id="order-outcomes" aria-labelledby="order-outcomes-title">
+              <h3 id="order-outcomes-title">Order Outcomes <span id="order-attempts"></span></h3>
+              <dl class="live-metrics">
+                <div><dt>Dine-in tickets</dt><dd id="orders-dine-in">0</dd></div>
+                <div><dt>Online · accepted normally</dt><dd id="orders-normal">0</dd></div>
+                <div><dt>Online · accepted in Busy Mode</dt><dd id="orders-busy">0</dd></div>
+                <div><dt>Online · not accepted</dt><dd id="orders-refused">0</dd></div>
+              </dl>
+            </section>
+
+          </section>
+
+          <div class="live-grid">
+            <section class="capacity-card">
+              <h2>Kitchen Status</h2>
+              <strong id="state" class="capacity-headline"
+                >Monitoring service</strong
+              >
+              <p id="capacity-reason"></p>
+              <dl class="live-metrics">
+                <div>
+                  <dt>Open tickets</dt>
+                  <dd id="open-count">—</dd>
+                </div>
+                <div>
+                  <dt>Unfinished dishes</dt>
+                  <dd id="dish-count">—</dd>
+                </div>
+                <div>
+                  <dt>Time to clear</dt>
+                  <dd><span id="clearance">—</span> <small>min</small></dd>
+                </div>
+              </dl>
+              <p class="hint">Estimated clearance of current work.</p>
+              <section id="online-ordering" aria-labelledby="ordering-heading">
+                <h3 id="ordering-heading">Order Status</h3>
+                <dl class="ordering-rows">
+                  <div>
+                    <dt>Dine-in tickets</dt>
+                    <dd id="ordering-dine-in">—</dd>
+                  </div>
+                  <div>
+                    <dt>Pickup tickets</dt>
+                    <dd id="ordering-pickup">—</dd>
+                  </div>
+                  <div>
+                    <dt>Delivery tickets</dt>
+                    <dd id="ordering-delivery">—</dd>
+                  </div>
+
+                  <div>
+                    <dt>Online acceptance</dt>
+                    <dd id="throttle-state">Ready to accept orders</dd>
+                  </div>
+                  <div>
+                    <dt>Pickup readiness</dt>
+                    <dd id="pickup-quote">Awaiting service</dd>
+                  </div>
+                </dl>
+
+
+              </section>
+            </section>
+            <section class="pressure-card">
+              <h2>
+                Resource Pressure <strong id="pressure">—</strong>
+              </h2>
+              <p class="hint">
+                <span id="capacity-meaning"
+                  >1× means the work fits exactly into 15 minutes.</span
+                >
+              </p>
+              <div class="capacity-row">
+                <span>New Work</span>
+                <div class="capacity-track">
+                  <div id="incoming-fill" class="capacity-fill"></div>
+                </div>
+                <span id="incoming-value">—</span>
+              </div>
+              <div class="capacity-row">
+                <span>Work Remaining</span>
+                <div class="capacity-track">
+                  <div id="backlog-fill" class="capacity-fill"></div>
+                </div>
+                <span id="backlog-value">—</span>
+              </div>
+              <p class="hint">Above 1× = more work than available capacity.</p>
+              <h3>Chefs at Work</h3>
+              <div id="chef-activity"></div>
+              <svg
+                id="work-chart"
+                viewBox="0 0 500 92"
+                role="img"
+                aria-label="Workload over service relative to 15 minutes of available capacity"
+              ></svg>
+            </section>
+          </div>
+        </section>
+        <details id="run-setup" open>
+          <summary>Service Settings</summary>
+          <div class="brief-grid">
+            <section class="brief-form">
+              <h2 id="service-heading">Service</h2>
+              <p id="dinner-window"></p>
+              <form id="setup">
+                <label id="range-field"
+                  >Time range<select id="time-range">
+                    <option value="all_day">All Day</option>
+                    <option value="afternoon">Afternoon</option>
+                    <option value="dinner">Dinner</option>
+                  </select></label
+                >
+                <label
+                  >Service date<input
+                    id="service-date"
+                    type="date"
+                    min="0003-01-01"
+                    max="9999-12-31"
+                    required
+                    value="2026-12-07"
+                /></label>
+                <label
+                  >Traffic scenario<select id="scenario">
+                    <option value="expected">Expected demand patterns</option>
+                    <option value="dinner_rush">
+                      Hypothetical dinner stress test
+                    </option>
+                  </select></label
+                >
+                <p id="range-note" class="hint"></p>
+                <button id="run" disabled>Start Service</button>
+              </form>
+            </section>
+            <section class="brief-inputs">
+              <h2>Kitchen Inputs</h2>
+              <div class="driver-grid" aria-label="Kitchen inputs">
+                <a class="driver" data-page="menu" href="/menu"
+                  ><strong>Menu</strong
+                  ><span id="menu-driver">Loading recipes…</span></a
+                >
+                <a class="driver" data-page="kitchen" href="/kitchen"
+                  ><strong>Kitchen</strong
+                  ><span id="kitchen-driver">Loading capacity…</span></a
+                >
+                <a class="driver" data-page="traffic" href="/traffic"
+                  ><strong>Traffic</strong
+                  ><span id="traffic-driver">Loading demand…</span></a
+                >
+              </div>
+              <figure class="hourly-preview">
+                <figcaption>Share of daily demand by hour</figcaption>
+                <div id="arrival-bars"></div>
+                <div class="range-labels">
+                  <span id="arrival-open"></span
+                  ><span id="arrival-close"></span>
+                </div>
+              </figure>
+            </section>
+          </div>
+        </details>
+        <section id="run-details" aria-label="Kitchen workspace" hidden>
+          <div class="work-tabs" role="tablist" aria-label="Kitchen workspace">
+            <button type="button" role="tab" id="tab-stations" data-work-tab="stations" aria-selected="true">Stations</button>
+            <button type="button" role="tab" id="tab-orders" data-work-tab="orders" aria-selected="false" tabindex="-1">Orders</button>
+            <button type="button" role="tab" id="tab-results" data-work-tab="results" aria-selected="false" tabindex="-1">Results</button>
+            <button type="button" role="tab" id="tab-activity" data-work-tab="activity" aria-selected="false" tabindex="-1">Activity</button>
+          </div>
+          <section id="work-results" data-work-panel="results" class="work-panel is-inactive">
+            <h3>Service Results</h3>
+            <dl class="detail-body live-metrics">
+              <div><dt>Completed tickets</dt><dd id="result-completed">0</dd></div>
+              <div><dt>Online accepted / attempted</dt><dd id="result-accepted">0 / 0</dd></div>
+              <div><dt>Online not accepted</dt><dd id="result-refused">0</dd></div>
+              <div><dt>Cancel / comp needed</dt><dd id="result-recovery">0</dd></div>
+              <div><dt>Dine-in / delivery completed within limit</dt><dd id="result-within-limit">0</dd></div>
+            </dl>
+            <p id="refusal-reasons" class="hint"></p>
+          </section>
+            <section id="admission-status" data-work-panel="results" class="detail-row work-panel is-inactive" hidden>
+              <h3>Intake and Guest Outcomes</h3>
+              <div class="detail-body admission-summary">
+              <section aria-labelledby="local-intake-title">
+                <h3 id="local-intake-title">Restaurant Intake</h3>
+                <dl class="admission-metrics">
+                  <div>
+                    <dt>Direct pickup</dt>
+                    <dd id="direct-pickup-state"></dd>
+                  </div>
+                  <div>
+                    <dt>Seating</dt>
+                    <dd id="seating-state"></dd>
+                  </div>
+                </dl>
+              </section>
+              <section aria-labelledby="guest-outcomes-title">
+                <h3 id="guest-outcomes-title">
+                  Guest Outcomes <span>Service to date</span>
+                </h3>
+                <dl class="admission-metrics guest-outcomes">
+                  <div>
+                    <dt>Left before seating</dt>
+                    <dd id="unseated-guests">0</dd>
+                  </div>
+                  <div>
+                    <dt>Left before food</dt>
+                    <dd id="guest-walkouts">0</dd>
+                  </div>
+                </dl>
+              </section>
+            </div>
+            </section>
+
+          <section id="service-targets" data-work-panel="results" class="detail-row work-panel is-inactive" hidden>
+            <h3>Order Completion</h3>
+            <div class="detail-body">
+
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Channel</th>
+                    <th>Completed tickets</th>
+                    <th>Average ready time (min)</th>
+                    <th>Longest ready time (min)</th>
+                    <th>Open tickets</th>
+                  </tr>
+                </thead>
+                <tbody id="service-target-rows"></tbody>
+              </table>
+            </div>
+            </div>
+          </section>
+          <section data-work-panel="stations" class="detail-row work-panel">
+            <h3>
+              <strong>Stations and Prep</strong
+              ><span id="station-summary"></span>
+            </h3>
+            <div class="detail-body">
+              <p id="context"></p>
+              <div class="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Station</th>
+                      <th>Waiting</th>
+                      <th>Active / positions</th>
+                      <th>Time to clear</th>
+                    </tr>
+                  </thead>
+                  <tbody id="stations">
+                    <tr>
+                      <td colspan="4">Start service to see station work.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p id="bottleneck" class="hint">
+
+              </p>
+
+              <section>
+                <h3>Prepared Ingredients</h3>
+                <div id="components" class="hint"></div>
+              </section>
+            </div>
+          </section>
+          <section data-work-panel="orders" class="detail-row work-panel is-inactive">
+            <h3>
+              <strong>Dining Room and Orders</strong
+              ><span id="room-summary"></span>
+            </h3>
+            <div class="detail-body">
+              <div class="service-layout">
+                <div>
+                  <div id="room-stats" class="context">
+                    <span>Start service to see tables and guests.</span>
+                  </div>
+                  <div
+                    id="floor"
+                    class="floor"
+                    role="list"
+                    aria-label="Dining room tables"
+                  ></div>
+                  <p class="hint">
+                    <span class="legend-dot"></span> Awaiting food · Gray: available
+                  </p>
+                  <p id="room-total" class="hint"></p>
+                </div>
+                <div>
+                  <div id="online-stats" class="context">
+                    <span>Open delivery tickets</span>
+                  </div>
+                  <div
+                    id="delivery-queue"
+                    class="delivery-queue"
+                    aria-label="Open delivery tickets"
+                  >
+                    <p class="hint">
+                      No open online orders
+                    </p>
+                  </div>
+                  <p id="channel-counts" class="hint"></p>
+                </div>
+              </div>
+              <div id="origin-workload" class="hint"></div>
+
+              <section>
+                <h3 id="tickets-label">Open Tickets</h3>
+                <div class="scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Ticket</th>
+                        <th>Dishes</th>
+                        <th>Age</th>
+                      </tr>
+                    </thead>
+                    <tbody id="tickets"></tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          </section>
+          <section data-work-panel="activity" class="detail-row work-panel is-inactive">
+            <h3>
+              <strong>Activity</strong
+              ><span id="notification-summary"></span>
+            </h3>
+            <div class="detail-body">
+
+              <div id="activity" tabindex="0" aria-label="Agent activity"></div>
+            </div>
+          </section>
+        </section>
+      </section>
+      <section id="page-menu" aria-label="Menu" hidden>
+        <div class="menu-spread">
+          <div>
+            <h2 id="menu-title"></h2>
+            <p class="subtext">
+              Estimated preparation times; queueing and handoff excluded.
+            </p>
+            <label
+              >Find a menu item
+              <input
+                id="menu-search"
+                type="search"
+                placeholder="Search dishes or recipe groups"
+            /></label>
+            <p id="menu-empty" class="hint" role="status" hidden>
+              No menu items match your search.
+            </p>
+            <div id="recipes"></div>
+          </div>
+          <aside class="page-aside">
+            <h2>Order Composition</h2>
+            <div id="order-pattern"></div>
+            <details class="source-note">
+              <summary>Preparation Details</summary>
+              <div id="menu-notes"></div>
+            </details>
+          </aside>
+        </div>
+      </section>
+      <section id="page-kitchen" aria-label="Kitchen" hidden>
+        <div id="kitchen-metrics" class="metrics"></div>
+        <section class="reference" aria-labelledby="calibration-heading">
+          <h2 id="calibration-heading">Operating Policy Comparison</h2>
+          <div id="calibration-evidence"><p>Loading policy comparison…</p></div>
+        </section>
+        <div class="kitchen-spread">
+          <section>
+            <h2>Station Capacity</h2>
+            <p class="subtext">
+              Capacity is measured in simultaneous portions or batches.
+            </p>
+            <table class="station-table">
+              <thead>
+                <tr>
+                  <th>Station</th>
+                  <th>Staff assignment</th>
+                  <th>Positions</th>
+                </tr>
+              </thead>
+              <tbody id="station-inputs"></tbody>
+            </table>
+          </section>
+          <aside class="page-aside">
+            <h2>Staffing and Preparation</h2>
+            <div id="kitchen-notes"></div>
+          </aside>
+        </div>
+      </section>
+      <section id="page-traffic" aria-label="Traffic" hidden>
+        <p id="seasonal-baseline" class="scenario-note"></p>
+        <article class="traffic-story">
+          <section class="peak-section">
+            <div class="traffic-controls">
+              <label
+                >Service date<input
+                  id="traffic-date"
+                  type="date"
+                  min="0003-01-01"
+                  max="9999-12-31"
+                  required
+              /></label>
+              <label
+                >Arrival channel<select id="traffic-channel">
+                  <option value="All">All tickets</option>
+                  <option value="Dine-in">Dine-in</option>
+                  <option value="Pickup">Pickup</option>
+                  <option value="Delivery">Delivery</option>
+                </select></label
+              >
+            </div>
+            <p id="traffic-day" class="subtext"></p>
+            <h2 id="peak-title"></h2>
+            <p id="peak-share" class="subtext"></p>
+            <figure id="traffic-figure" aria-labelledby="peak-title">
+              <figcaption id="traffic-caption">
+                Share of expected arrivals, by hour
+              </figcaption>
+              <div id="traffic-plot"></div>
+            </figure>
+            <p id="surge-note" class="scenario-note"></p>
+          </section>
+          <aside class="page-aside">
+            <h2>Expected Daily Volume</h2>
+            <div id="traffic-metrics"></div>
+          </aside>
+        </article>
+        <details class="reference">
+          <summary>Expected Arrivals by Hour</summary>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Hour starting</th>
+                  <th>Demand share</th>
+                  <th>Guests</th>
+                  <th>Pickups</th>
+                  <th>Deliveries</th>
+                </tr>
+              </thead>
+              <tbody id="hourly-inputs"></tbody>
+            </table>
+          </div>
+        </details>
+        <details class="reference">
+          <summary id="demand-details-title">Demand History</summary>
+          <p id="traffic-basis"></p>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Service day</th>
+                  <th>Dine-in guests</th>
+                  <th>Pickup orders</th>
+                  <th>Delivery orders</th>
+                </tr>
+              </thead>
+              <tbody id="target-rows"></tbody>
+            </table>
+          </div>
+          <section id="toast-origin-section" hidden>
+            <h3>Order Sources</h3>
+            <p class="subtext">
+              Historical order counts by source and service · September
+              1–December 9, 2025
+            </p>
+            <div class="scroll" id="toast-channels"></div>
+            <p class="subtext" id="toast-origin-note"></p>
+          </section>
+        </details>
+      </section>
+      <footer class="foot">
+        <details>
+          <summary>Documentation</summary>
+          <div id="sources" class="sources"></div>
+        </details>
+      </footer>
+    </main>
+    <script src="/static/app.js?v=20261202-service-continuity" defer></script>
+  </body>
+</html>
