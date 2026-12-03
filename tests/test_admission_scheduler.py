@@ -2,7 +2,7 @@ import unittest
 from copy import deepcopy
 from unittest.mock import patch
 from main import DemoConfig
-from workflow import Demo
+from workflow import Demo, MENUS
 
 
 class AdmissionSchedulerTests(unittest.TestCase):
@@ -50,6 +50,51 @@ class AdmissionSchedulerTests(unittest.TestCase):
         decision=m.assess_admission(dict(channel='Delivery',size=1,menu_choices=['Chicken Tikka Masala'],origin='DoorDash'))
         self.assertFalse(decision['accepted'])
         self.assertEqual(before,m.tasks)
+
+    def test_momo_probe_checks_the_compatible_waiting_load(self):
+        model = self.empty()
+        model.new_task('Momo steamer', 47, 0)
+        model._produce()
+        model.add_ticket('Delivery', 1, menu_choices=['Chicken Steamed Mo:Mo'])
+        baseline, _ = model.admission_projection()
+        names = ('Vegetable Steamed Mo:Mo', 'Chicken Steamed Mo:Mo')
+        routes = [next(row for row in MENUS['Indian'] if row[0] == name) for name in names]
+        with patch.dict(MENUS, Indian=routes):
+            decisions = [model.assess_admission(dict(channel='Delivery', size=1, menu_choices=[i],
+                                                    origin='Admission forecast'), baseline)
+                         for i in range(len(routes))]
+            self.assertEqual([d['accepted'] for d in decisions], [False, True])
+            self.assertTrue(model.delivery_admission_available(baseline))
+
+    def test_alternate_dispatch_can_fit_a_new_ticket_and_is_applied(self):
+        class PackingFixture(Demo):
+            def add_ticket(self, channel, size, **kwargs):
+                ticket_id = self.uid()
+                task = self.new_task('Packing', size, size, ticket_id)
+                limit = 7 if size == 3 else 40
+                ticket = dict(id=ticket_id, channel=channel, dishes=[], ready=None,
+                              created=self.minute, finish_task=task, recovery_required=False,
+                              service_limit_minutes=limit, service_limit_at=self.minute + limit)
+                self.tickets.append(ticket)
+                return ticket
+
+        model = PackingFixture(self.empty().config)
+        existing = model.add_ticket('Delivery', 8)
+        incoming = dict(channel='Delivery', size=3)
+        baseline, _ = model.admission_projection()
+        fixed, candidate = model.admission_projection(incoming)
+        self.assertFalse(model._compare_admission(baseline, fixed, candidate)['accepted'])
+
+        decision = model.assess_admission(incoming)
+        self.assertTrue(decision['accepted'])
+        self.assertEqual(model.dispatch_rule, 'current')
+        model.apply_dispatch(decision)
+        added = model.add_ticket(**incoming)
+        for _ in range(11):
+            model.minute += 1
+            model._produce()
+        self.assertEqual(added['ready'], decision['ready_at'])
+        self.assertLessEqual(existing['ready'], existing['service_limit_at'])
 
     def test_seated_parties_are_in_both_forecasts(self):
         m=self.empty()

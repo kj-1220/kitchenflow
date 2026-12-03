@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from main import DemoConfig, app
 from workflow import Demo, MENUS, make_plan
-from toast_data import forecast as toast_forecast
+from toast_data import CURRY_TIKKA, forecast as toast_forecast
 
 
 def demo(**overrides):
@@ -44,8 +44,11 @@ class CapacityTests(unittest.TestCase):
         self.assertEqual(ticket['finish_task']['status'], 'done')
 
     def test_zero_demand_does_not_trigger_notifications(self):
-        model = demo(daily_covers=0, pickup_orders=0, delivery_orders=0)
+        model = demo(cuisine='Indian', daily_covers=0, pickup_orders=0, delivery_orders=0)
+        self.assertFalse(model.preopening_batches)
         state = finish(model)
+        self.assertFalse(model.tasks)
+        self.assertFalse(any(model.stock.values()))
         self.assertEqual(model.pending, [])
         self.assertFalse(any(event['kind'] == 'NOTIFY' for event in state['events']))
         self.assertTrue(all(p['last_notification'] is None for p in state['platforms'].values()))
@@ -60,45 +63,59 @@ class CapacityTests(unittest.TestCase):
 
     def test_indian_bread_tikka_and_ticket_handoff(self):
         model = demo(cuisine='Indian', daily_covers=0, pickup_orders=0, delivery_orders=0)
+        model.stock.update({'Curry base': 2, 'Rice': 2, CURRY_TIKKA: 2})
+        # Existing bench work holds bread back while the curry chef can start.
+        model.new_task('Naan bench', 10, 10)
         ticket = model.add_ticket('Dine-in', 2, menu_choices=['Chicken Tikka Masala', 'Butter Chicken'])
         names = [d['name'] for d in ticket['dishes']]
         self.assertEqual(names.count('Garlic Naan'), 2)
         for curry in ticket['dishes'][:2]:
-            meat, burner = curry['tasks']
-            self.assertEqual(burner['dependencies'], [meat['id']])
-            self.assertLessEqual(20, meat['elapsed'])
-            self.assertLessEqual(meat['elapsed'], 30)
+            burner, = curry['tasks']
+            self.assertEqual(burner['station'], 'Curry burner')
+            self.assertEqual(burner['ingredients'][CURRY_TIKKA], 1)
             self.assertEqual(burner['hands'], sum(burner['work_schedule']))
             self.assertLess(burner['hands'], burner['elapsed'])
-            self.assertEqual(curry['components'], ['Curry base', 'Rice'])
+            self.assertCountEqual(curry['components'], ['Curry base', 'Rice', CURRY_TIKKA])
         for bread in ticket['dishes'][2:]:
             self.assertEqual([t['elapsed'] for t in bread['tasks']], [2, 2, 1])
             self.assertEqual([t['hands'] for t in bread['tasks']], [2, 0, 1])
         finish_task = ticket['finish_task']
-        self.assertEqual((finish_task['station'], finish_task['hands']), ('Expo', 5))
-        cooking = {t['id']: t for d in ticket['dishes'] for t in d['tasks']}
-        covered = set()
-        pending = list(finish_task['dependencies'])
-        while pending:
-            task_id = pending.pop()
-            if task_id not in covered:
-                covered.add(task_id)
-                pending.extend(cooking[task_id]['dependencies'])
-        self.assertEqual(covered, set(cooking))
+        self.assertEqual((finish_task['station'], finish_task['hands']), ('Expo', 1.2))
+        self.assertCountEqual(finish_task['dependencies'], [d['tasks'][0]['id'] for d in ticket['dishes'][:2]])
         delivery = model.add_ticket('Delivery', 2, menu_choices=['Vegetable Samosa', 'Chicken Fried Mo:Mo'])
         self.assertEqual([d['tasks'][0]['station'] for d in delivery['dishes']],
                          ['Vegetarian fryer', 'Non-vegetarian fryer'])
         packing = delivery['finish_task']
         self.assertEqual(packing['station'], 'Packing')
-        self.assertTrue(2 <= packing['elapsed'] <= 5)
-        while ticket['ready'] is None and model.minute < 19*60:
+        self.assertEqual((packing['elapsed'], packing['hands']), (20/60, 20/60))
+        while (ticket['ready'] is None or delivery['ready'] is None) and model.minute < 19*60:
             model._minute()
             active = sum(t.get('positions', 1) for t in model.tasks
                          if t['station'] == 'Tandoor' and t['status'] == 'active')
-            self.assertLessEqual(active, 12)
-        self.assertEqual(ticket['ready'], finish_task['finished_at'])
+            self.assertLessEqual(active, model.specs['Tandoor']['slots'])
+        last_bread = max(d['tasks'][-1]['finished_at'] for d in ticket['dishes'][2:])
+        self.assertLess(finish_task['finished_at'], last_bread)
+        self.assertEqual(ticket['ready'], last_bread)
         self.assertEqual(delivery['ready'], packing['finished_at'])
         self.assertGreater(packing['finished_at'], max(d['tasks'][0]['finished_at'] for d in delivery['dishes']))
+
+    def test_three_ready_pickup_or_delivery_tickets_share_one_packer_minute(self):
+        model = demo(cuisine='Indian', time_range='all_day', daily_covers=0, pickup_orders=0, delivery_orders=0)
+        tickets = [model.add_ticket(channel, 1, menu_choices=['Garlic Naan'])
+                   for channel in ('Pickup', 'Delivery', 'Pickup', 'Delivery')]
+        for _ in range(5):
+            model.minute += 1
+            model._produce()
+            self.assertTrue(all(t['finish_task']['status'] == 'waiting' for t in tickets))
+        self.assertTrue(all(t['dishes'][0]['done'] for t in tickets))
+        model.minute += 1
+        model._produce()
+        self.assertEqual(sum(t['ready'] == model.minute for t in tickets), 3)
+        packer = next(w for w in model.worker_activity if w['role'] == 'Packer / runner')
+        self.assertEqual([a['minutes'] for a in packer['assignments']], [20/60]*3)
+        model.minute += 1
+        model._produce()
+        self.assertTrue(all(t['ready'] is not None for t in tickets))
 
     def test_equal_ticket_counts_can_create_different_work(self):
         model = demo()
@@ -188,7 +205,7 @@ class CapacityTests(unittest.TestCase):
         self.assertEqual(intake_levels, {0, None})
         self.assertEqual(state['online_demand']['attempted'], state['online_demand']['accepted'] + state['online_demand'].get('unavailable', 0))
         self.assertTrue(saw_throttle and saw_drain and state['complete'])
-        self.assertGreater(state['open_at_close'], 0)
+        self.assertGreater(state['open_at_intake_cutoff'], 0)
         self.assertEqual(state['kitchen']['open_tickets'], 0)
         self.assertEqual(state['kitchen']['clearance_minutes'], 0)
         self.assertEqual(state['kitchen']['completed_tickets'], len(model.tickets))

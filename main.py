@@ -155,7 +155,8 @@ def start_calibration(config: DemoConfig):
         return dict(job)
     if sum(j['status'] == 'running' for j in calibration_jobs.values()) >= 3:
         raise HTTPException(409, 'Capacity calibration is busy. Try again shortly.')
-    job = dict(id=key, status='running', completed=0, total=6, report=None)
+    from operating_policy import COMPARISON_SEEDS
+    job = dict(id=key, status='running', completed=0, total=2*len(COMPARISON_SEEDS), report=None)
     calibration_jobs[key] = job
     def run():
         try:
@@ -446,7 +447,7 @@ async def dispatch_controls(session_id, demo):
 
 async def run_step(session_id, demo, deliver_notifications=True):
     if not demo.complete:
-        await asyncio.to_thread(demo.step)
+        await asyncio.to_thread(demo.step, snapshot=False)
     if deliver_notifications:
         await dispatch_notifications(session_id, demo)
         await dispatch_controls(session_id, demo)

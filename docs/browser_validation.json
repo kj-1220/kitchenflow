@@ -1,16 +1,8 @@
 {
-  "summary": "Intake closed at 8:45 PM with 8 open tickets. Kitchen cleared at 9:20 PM. 72 kitchen tickets completed since opening: 10 dine-in + 62 online. 0 tickets reached their cancel / comp limit.",
+  "summary": "Intake closed at 8:45 PM with 5 open tickets. Kitchen cleared at 9:15 PM. 82 kitchen tickets completed since opening: 8 dine-in + 74 online. 0 tickets reached their cancel / comp limit.",
   "status_changes": [
     {
       "time": "5:00 PM",
-      "states": [
-        "Accepting Orders",
-        "Accepting Orders",
-        "Accepting Orders"
-      ]
-    },
-    {
-      "time": "5:05 PM",
       "states": [
         "Busy Mode",
         "Busy Mode",
@@ -18,7 +10,7 @@
       ]
     },
     {
-      "time": "5:25 PM",
+      "time": "5:05 PM",
       "states": [
         "Accepting Orders",
         "Accepting Orders",
@@ -26,7 +18,23 @@
       ]
     },
     {
-      "time": "6:00 PM",
+      "time": "5:15 PM",
+      "states": [
+        "Busy Mode",
+        "Busy Mode",
+        "Busy Mode"
+      ]
+    },
+    {
+      "time": "5:55 PM",
+      "states": [
+        "Accepting Orders",
+        "Accepting Orders",
+        "Accepting Orders"
+      ]
+    },
+    {
+      "time": "6:05 PM",
       "states": [
         "Busy Mode",
         "Busy Mode",
@@ -51,7 +59,7 @@
   "calibration_trials": 0,
   "runtime_uses_matching_policy_or_baseline": true,
   "cancel_comp_limits_visible": true,
-  "american_summary": "Intake closed at 9:45 PM with 1 open tickets. Kitchen cleared at 10:00 PM. 369 kitchen tickets completed since opening: 94 dine-in + 275 online. 0 tickets reached their cancel / comp limit. Weekend: Intake closed at 9:45 PM with 0 open tickets. Kitchen cleared at 10:00 PM. 358 kitchen tickets completed since opening: 216 dine-in + 142 online. 0 tickets reached their cancel / comp limit.",
+  "american_summary": "Intake closed at 9:45 PM with 1 open tickets. Kitchen cleared at 10:00 PM. 376 kitchen tickets completed since opening: 109 dine-in + 267 online. 0 tickets reached their cancel / comp limit. Weekend: Intake closed at 9:45 PM with 4 open tickets. Kitchen cleared at 10:00 PM. 368 kitchen tickets completed since opening: 203 dine-in + 165 online. 0 tickets reached their cancel / comp limit.",
   "failed_plan_retry": true,
   "restored_monitor_layout": true,
   "task_workspace_tabs": true,

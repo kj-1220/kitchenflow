@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>KitchenFlow</title>
     <link rel="icon" type="image/png" href="/icon.png" />
-    <link rel="stylesheet" href="/static/app.css?v=20261202-closing-cutoffs" />
+    <link rel="stylesheet" href="/static/app.css?v=20261202-wordmark" />
   </head>
   <body>
     <main>
       <header class="app-bar">
-        <div class="wordmark">Kitchen<span>Flow</span></div>
+        <a class="wordmark" href="/" data-home aria-label="KitchenFlow home">Kitchen<span>Flow</span></a>
         <nav class="page-nav" aria-label="Pages">
           <a data-page="simulation" href="/simulation">Kitchen Monitor</a
           ><a data-page="menu" href="/menu">Menu</a>
@@ -32,13 +32,13 @@
               type="radio"
               name="restaurant"
               value="Indian"
-              checked
             /><span>Indian</span></label
           >
         </div>
       </header>
       <p id="load-error" role="alert" hidden></p>
-      <section id="page-simulation" aria-label="Kitchen Monitor">
+      <p id="choose-profile" hidden>Choose American or Indian to open your kitchen.</p>
+      <section id="page-simulation" aria-label="Kitchen Monitor" hidden>
         <figure
           class="workflow-overview"
           aria-label="KitchenFlow operating workflow"
@@ -79,7 +79,7 @@
             <p id="closing-summary" role="status"></p>
             <dl id="closing-outcomes" class="completion-outcomes" hidden></dl>
             <div id="closing-actions" class="playback-actions" aria-label="Completed service actions">
-              <button id="return-to-setup" type="button">Return to Run Menu</button>
+              <button id="return-to-setup" type="button">Return to Settings</button>
             </div>
           </section>
           <div class="playback-strip" id="playback-strip">
@@ -101,18 +101,8 @@
               aria-label="Service playback"
             >
               <button id="play" type="button">Pause</button
-              ><button id="step" class="secondary" type="button">
-                Next 5 min
-              </button>
-              <label
-                >Speed<select id="speed">
-                  <option value="700">Standard</option>
-                  <option value="180">Fast</option>
-                  <option value="1500">Slow</option>
-                </select></label
-              >
-              <button id="edit-run" class="secondary" type="button">
-                Settings</button
+              ><button id="retry-updates" class="secondary" type="button" hidden>
+                Retry Updates</button
               ><button
                 id="replay"
                 class="secondary"
@@ -305,7 +295,6 @@
               <div><dt>Cancel / comp needed</dt><dd id="result-recovery">0</dd></div>
               <div><dt>Dine-in / delivery completed within limit</dt><dd id="result-within-limit">0</dd></div>
             </dl>
-            <p id="refusal-reasons" class="hint"></p>
           </section>
             <section id="admission-status" data-work-panel="results" class="detail-row work-panel is-inactive" hidden>
               <h3>Intake and Guest Outcomes</h3>
@@ -611,6 +600,6 @@
         </details>
       </footer>
     </main>
-    <script src="/static/app.js?v=20261202-service-continuity" defer></script>
+    <script src="/static/app.js?v=20261203-home-settings" defer></script>
   </body>
 </html>
