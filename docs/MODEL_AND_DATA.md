@@ -1,6 +1,6 @@
 # KitchenFlow guide
 
-Both restaurants stop seating 30 minutes before closing and stop accepting new orders 15 minutes before closing. Indian: seating ends 8:30 PM, orders end 8:45 PM, closing 9 PM. American: seating ends 9:30 PM, orders end 9:45 PM, closing 10 PM. Accepted work continues until finished; later attempted orders are counted as not accepted.
+Both restaurants stop seating 30 minutes before closing and stop accepting new orders 15 minutes before closing. Indian: seating ends 8:30 PM, orders end 8:45 PM, closing 9 PM. American: seating ends 9:30 PM, orders end 9:45 PM, closing 10 PM. Accepted work continues until finished. Guest arrivals and new online offers end at their respective cutoffs.
 
 ## Start a service
 
@@ -54,7 +54,7 @@ Combo curry and bread have separate preparation paths. Assorted tandoor platter 
 
 Indian bread and meat use separate wall and skewer space in one tandoor and share one chef. Waiting naan can share handling and bake together, up to 12 in the oven. The time charged per load is a model estimate. Opening bulk preparation uses the same pots, tandoor and cooks before service. Active cooking gets attention first. Waiting work accounts for recipe duration and arrival time so long raw cooking can begin before quick sides. The scheduled helper handles preparation when available so it does not unnecessarily occupy a station chef.
 
-American wings of the same kind can share a basket before cooking starts, within its finite load limit. They keep separate finishing and handoff tasks. Dedicated finishing and packing coverage is scheduled in advance; it does not grow automatically with orders.
+American wings of the same kind can share a basket before cooking starts, within its finite load limit. They keep separate finishing and handoff tasks. Burgers and both fries dishes draw from short-held shared batches near handoff. Fries use the same fryer capacity as wings and other fried food. The afternoon prep shift rebuilds shared vegetable and sauce stock. Dedicated finishing and packing coverage is scheduled in advance. Pickup and delivery use a 20-second final bag and check after assembly.
 
 Both profiles use the user-specified conditional cancel/comp limits: **45–75 minutes for dine-in and 60–90 minutes for delivery**. Pickup has no separate service target or cancel/comp threshold. Every proposed ticket must also be forecast to finish in under 90 minutes, including cooking and handoff. Admission protects accepted commitments; active cooking continues. These are forecast checks, not a guarantee that actual completion will remain within the limits.
 
@@ -166,13 +166,11 @@ These are original order-opening hour buckets. The one 9–10 PM order is retain
 | Lamb Samosa | 469 |
 | Paneer Tikka Masala | 356 |
 
-This table shows the 15 largest quantity rows across the whole report period. The [Menu page](/menu?cuisine=Indian) retains the full imported menu. Item quantities are not orders, and Product Mix does not identify which items belonged together in a basket or which channel ordered them. Online basket sizes and channel-specific item mixes therefore remain modeling assumptions.
+This table shows the 15 largest quantity rows across the whole report period. The Menu page lists named items. The model accounts for sales entered outside the named menu using an anonymous workload estimate. Product Mix provides item quantities. Basket sizes and channel-specific item mixes remain modeling assumptions.
 
 Historical accepted orders do not measure refused or abandoned demand. Payment records do not establish cooking completion. Missing dates are not zero-demand observations.
 
 ## Interpret the results
-
-**Operating policy comparison** in Kitchen shows how policies performed on orders accepted, refusals, 90th-percentile ready time and closing overrun. Start Service reads saved results without running trials.
 
 The controller checks each order against the production schedule and accepted work. If the current task order cannot fit a proposed Indian order, the controller tests two other ways to prioritize kitchen tasks. It applies the first one that fits the new order and protects accepted commitments. At intake cutoff it checks for a task order that clears the remaining tickets sooner. A rejected basket does not automatically pause delivery apps. The controller probes menu routes for remaining capacity, then checks each actual order. Service Complete shows accepted and refused orders alongside dine-in guest outcomes.
 

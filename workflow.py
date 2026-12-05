@@ -1,7 +1,7 @@
 """Kitchen capacity scheduler and local app control; no live provider integration."""
 from __future__ import annotations
 
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 import american
 from copy import copy, deepcopy
 from datetime import date
@@ -19,7 +19,7 @@ PLATFORM_NAMES = ('DoorDash', 'Uber Eats', 'Grubhub')
 CAPACITY_WINDOW = 15  # rolling resource budget; not a user-entered wait-time policy
 PERSISTENCE_CHECKS = 2
 INDIAN_PLATING_MINUTES_PER_DISH = .6  # Earlier app estimate in the restaurant worksheet.
-INDIAN_PACKING_MINUTES = 20 / 60
+PACKING_HANDOFF_MINUTES = 20 / 60
 NAAN_STAGES = frozenset(('Naan bench', 'Tandoor wall', 'Bread finish'))
 INDIAN_STEAMER_BASKETS = 7  # Pradeep tabletop reference, one modeled serving per basket.
 INDIAN_FRYER_BASKET_OZ = 24  # Pitco SELV14 comparison: 1.5 lb in one basket.
@@ -41,10 +41,7 @@ MENUS = {
     'American': [(r['name'], r['steps'], r['components']) for r in american.CATALOG],
     'Indian': [(r['name'], r['steps'], r['components']) for r in CATALOG],
 }
-SIDES = {
-    'American': ('Onion rings', [('Fry', 5, 1)], []),
-    'Indian': ('Garlic Naan', BY_NAME['Garlic Naan']['steps'], BY_NAME['Garlic Naan']['components']),
-}
+INCLUDED_NAAN = ('Garlic Naan', BY_NAME['Garlic Naan']['steps'], BY_NAME['Garlic Naan']['components'])
 
 # Group names here also identify the skills needed to operate each station.
 # One oven: bread occupies its wall; meat occupies skewer positions.
@@ -236,6 +233,9 @@ class Demo:
         if not self.indian:
             self.pars = {'Vegetables': 80, 'Sauce portions': 120}
         self.stock = dict(self.pars)
+        if not self.indian:
+            self.stock[american.FRIES] = 0
+            self.held_fries = deque()
         if self.indian:
             # Forecast inventory, not a fresh long-cook pot for each customer.
             total_weight = sum(r['quantity'] for r in CATALOG)
@@ -411,10 +411,10 @@ class Demo:
                 party['ticket_id'] = ticket['id']
             self.set_service_limit(ticket)
             return ticket
-        choices = menu_choices if menu_choices is not None else self.menu_rng.choices(range(len(american.CATALOG)), weights=[r['weight'] if channel != 'Dine-in' or r['family'] != 'Sides and starters' else 0 for r in american.CATALOG], k=size)
+        choices = menu_choices if menu_choices is not None else american.offered_menu(self.menu_rng, channel, size)
         recipes = [MENUS[self.config['cuisine']][choice] for choice in choices]
-        if menu_choices is None and channel == 'Dine-in' and size >= 2 and self.rng.random() < .4:
-            recipes.append(SIDES[self.config['cuisine']])
+        food_before_fries = []
+        fries_assembly = []
         for name, operations, components in recipes:
             dish = {'id': self.uid(), 'ticket_id': ticket['id'], 'name': name,
                     'components': components, 'reserved': False, 'done': False, 'tasks': []}
@@ -422,7 +422,8 @@ class Demo:
             ticket['dishes'].append(dish)
             recipe = american.BY_NAME.get(name, {})
             batches = recipe.get('batches', 1)
-            dish['components'] = components * (recipe.get('pieces', 6)//6 if recipe.get('family') == 'Wings' else batches)
+            dish['components'] = [c for c in components if c != american.FRIES] * (
+                recipe.get('pieces', 6)//6 if recipe.get('family') == 'Wings' else batches)
             ends = []
             for batch_index in range(batches):
                 dependencies = []
@@ -442,10 +443,20 @@ class Demo:
                         ends.append(task['id'])
                 if recipe.get('family') == 'Wings':
                     ends.extend(dependencies)
-            dish['tasks'].append(self.new_task('Expo', 1, .6, ticket['id'], dish['id'], ends))
+            expo = self.new_task('Expo', 1, recipe.get('assembly_hands', .6), ticket['id'], dish['id'], ends)
+            dish['tasks'].append(expo)
+            if american.FRIES in components:
+                expo['ingredients'] = {american.FRIES: 1}
+                fries_assembly.append(expo)
+                food_before_fries.extend(ends)
+            else:
+                food_before_fries.append(expo['id'])
+        for expo in fries_assembly:
+            # Portion the fries once the other food on the order is ready.
+            expo['dependencies'] = food_before_fries[:]
         finished = [d['tasks'][-1]['id'] for d in ticket['dishes']]
         station = 'Expo' if channel == 'Dine-in' else 'Packing'
-        duration = 2 if channel == 'Dine-in' else 2 + .5*len(recipes)
+        duration = 2 if channel == 'Dine-in' else PACKING_HANDOFF_MINUTES
         ticket['finish_task'] = self.new_task(station, duration, duration, ticket['id'], dependencies=finished)
         if party is not None:
             party['ticket_id'] = ticket['id']
@@ -466,7 +477,7 @@ class Demo:
             recipes = [(r['name'], r['steps'], r['components']) for r in selected for _ in range(r['portions'])]
         if dine_in:
             included_breads = sum(BY_NAME.get(name, {}).get('family') == 'Combinations' for name, _, _ in recipes)
-            recipes += [SIDES[INDIAN]]*max(0, size-included_breads)
+            recipes += [INCLUDED_NAAN]*max(0, size-included_breads)
         finished = []
         plating_dependencies = []
         dishes_to_plate = 0
@@ -523,7 +534,7 @@ class Demo:
             dependencies = plating_dependencies
         else:
             station = 'Packing'
-            duration = INDIAN_PACKING_MINUTES if ticket['channel'] in ('Pickup', 'Delivery') else self.rng.uniform(2, 5)
+            duration = PACKING_HANDOFF_MINUTES if ticket['channel'] in ('Pickup', 'Delivery') else self.rng.uniform(2, 5)
             dependencies = finished
         ticket['finish_task'] = self.new_task(station, duration, duration, ticket['id'], dependencies=dependencies)
         ticket['finish_task']['ingredients'] = rice
@@ -781,7 +792,8 @@ class Demo:
         for index, (name, operations, components) in enumerate(MENUS[self.config['cuisine']]):
             recipe = BY_NAME[name] if self.indian else american.BY_NAME[name]
             signature = repr((operations, components, recipe.get('step_dependencies'),
-                              recipe.get('portions', 1), recipe.get('batches', 1), recipe.get('pieces')))
+                              recipe.get('portions', 1), recipe.get('batches', 1), recipe.get('pieces'),
+                              recipe.get('assembly_hands')))
             if self.indian:
                 loads = tuple(load for station, _, _ in operations if (load := indian_appetizer_load(recipe, station)))
                 if loads:
@@ -851,16 +863,16 @@ class Demo:
     def _minute(self):
         self.minute += 1
         hour = min(self.profile['close_hour']-1, self.minute//60)
-        share = self.plan['channel_shares']['Dine-in'][hour-self.profile['open_hour']] if self.minute < self.close_minute else 0
         rush = self.config['scenario'] == 'dinner_rush' and 18*60 <= self.minute < 18*60+30
         multiplier = (2.0 if rush else 1.0)*self.config.get('_demand_scale', 1)
-        # In-store parties and online tickets are separate stochastic arrival processes.
-        mean_party = toast_forecast(self.config['service_date'])['party_mean'] if self.indian else 2.91
-        party_rng = self.demand_rng
         minute_index = self.minute-self.profile['open_hour']*60
-        dine_rate = (share/60 if self.indian else
-                     american.demand_curves(self.weekday)['Dine-in'][0][minute_index] if self.minute < self.close_minute else 0)
-        parties = sample_poisson(party_rng, self.plan['diners']*dine_rate/mean_party*multiplier)
+        party_rng = self.demand_rng
+        parties = 0
+        if self.minute < self.seating_cutoff:
+            mean_party = toast_forecast(self.config['service_date'])['party_mean'] if self.indian else 2.91
+            share = self.plan['channel_shares']['Dine-in'][hour-self.profile['open_hour']]
+            dine_rate = share/60 if self.indian else american.demand_curves(self.weekday)['Dine-in'][0][minute_index]
+            parties = sample_poisson(party_rng, self.plan['diners']*dine_rate/mean_party*multiplier)
         for _ in range(parties):
             sizes = toast_forecast(self.config['service_date'])['party_sizes'] if self.indian else dict(zip((1, 2, 3, 4, 5, 6), (.1, .40, .15, .24, .06, .05)))
             size = party_rng.choices(list(sizes), weights=list(sizes.values()))[0]
@@ -881,11 +893,14 @@ class Demo:
         for party in self.parties:
             if party['ticket_id'] is None and self.minute >= party['ordered_at']:
                 self.add_ticket('Dine-in', party['size'], party, menu_choices=party.get('menu_choices'), offer=party.get('offer'))
-        for key, channel in (('pickup', 'Pickup'), ('delivery', 'Delivery'), *((('unknown', 'Unknown'),) if self.indian else ())):
+        online_channels = (('pickup', 'Pickup'), ('delivery', 'Delivery'))
+        if self.indian:
+            online_channels += (('unknown', 'Unknown'),)
+        for key, channel in online_channels if self.minute < self.order_cutoff else ():
             online_multiplier = (3.0 if rush else 1.0)*self.config.get('_demand_scale', 1)*self.config.get('_online_scale', 1)
-            channel_share = self.plan['channel_shares'][channel][hour-self.profile['open_hour']] if self.minute < self.close_minute else (0 if self.minute >= self.close_minute else share)
+            channel_share = self.plan['channel_shares'][channel][hour-self.profile['open_hour']]
             minute_rate = (channel_share/60 if self.indian else
-                           american.demand_curves(self.weekday)[channel][0][minute_index] if self.minute < self.close_minute else 0)
+                           american.demand_curves(self.weekday)[channel][0][minute_index])
             attempts = sample_poisson(self.demand_rng, self.plan[key]*minute_rate*online_multiplier)
             self.online_demand['attempted'] += attempts
             for _ in range(attempts):
@@ -896,14 +911,12 @@ class Demo:
                 if choices is not None:
                     self.offered_menu_counts.update(american.CATALOG[i]['name'] for i in choices)
                 applied_state = self.platform_statuses().get(origin, {}).get('state', 'Accepting Orders')
-                if self.minute >= self.order_cutoff or (applied_state in ('Paused', 'Closed')
-                        if self.config.get('intervention') == 'auto' else
+                if (applied_state in ('Paused', 'Closed') if self.config.get('intervention') == 'auto' else
                         self.ordering_paused and channel != 'Unknown' and origin in PLATFORM_NAMES):
                     self.online_demand['unavailable'] += 1
                     if channel == 'Pickup' and origin not in PLATFORM_NAMES:
                         self.online_demand['direct_pickup_refused'] += 1
-                    reason = 'closed' if self.minute >= self.order_cutoff else 'provider_unavailable'
-                    self.online_demand[reason] += 1
+                    self.online_demand['provider_unavailable'] += 1
                 else:
                     incoming = dict(channel=channel, size=size, origin=origin, classification=classification,
                                     menu_choices=choices, offer=offer)
@@ -1058,6 +1071,46 @@ class Demo:
             expected += minutes*items/60
         return math.ceil(expected*self.tikka_share)
 
+    def _schedule_american_fries(self, task_by_id, dish_by_id):
+        """Keep finite hot stock for tickets nearing handoff."""
+        while self.held_fries and self.held_fries[0][0] <= self.minute:
+            _, portions = self.held_fries.popleft()
+            self.stock[american.FRIES] -= portions
+        batch = american.FRIES_BATCH
+        needed = 0
+        cooking = 0
+        for task in self.tasks:
+            if task['status'] == 'done':
+                continue
+            if task['component'] == american.FRIES:
+                cooking += task['batch_yield']
+            elif (task['status'] == 'waiting' and (portions := task.get('ingredients', {}).get(american.FRIES))
+                  and dish_by_id[task['dish_id']]['reserved']):
+                if all(dep['status'] == 'done' or (dep['status'] == 'active' and dep['elapsed'] <= batch['elapsed'])
+                       for dep in (task_by_id[dependency] for dependency in task['dependencies'])):
+                    needed += portions
+        shortage = max(0, needed - self.stock[american.FRIES] - cooking)
+        for _ in range(math.ceil(shortage / batch['yield'])):
+            task = self.new_task('Fry', batch['elapsed'], batch['hands'], component=american.FRIES)
+            task['batch_yield'] = batch['yield']
+            task_by_id[task['id']] = task
+
+    def _reserve_task_ingredients(self, task):
+        ingredients = task.get('ingredients', {})
+        if any(self.stock[c] < count for c, count in ingredients.items()):
+            return False
+        for component, count in ingredients.items():
+            self.stock[component] -= count
+            if component == american.FRIES:
+                while count:
+                    used = min(count, self.held_fries[0][1])
+                    self.held_fries[0][1] -= used
+                    count -= used
+                    if not self.held_fries[0][1]:
+                        self.held_fries.popleft()
+        task['ingredients_reserved'] = True
+        return True
+
     def _produce(self):
         self.check_service_limits()
         for dish in self.dishes:
@@ -1076,11 +1129,13 @@ class Demo:
                 task['status'] == 'waiting' and task['component']
                 and self.stock[task['component']] >= ingredients_needed[task['component']])]
         for component, stock in self.stock.items():
-            # Rebuild dinner pars during afternoon prep, then replenish against a small service buffer.
+            if component == american.FRIES:
+                continue
             batch = self.batch_specs.get(component)
             target = self.pars[component] if 15*60 <= self.minute < 17*60 else 25
             if batch:
-                target = self.pars[component] if self.preparing else 0
+                afternoon_prep = not self.indian and self.has_forecast_demand and 15*60 <= self.minute < 18*60
+                target = self.pars[component] if self.preparing or afternoon_prep else 0
                 target = max(target, ingredients_needed[component])
                 if component == CURRY_TIKKA and not self.preparing and self.minute < self.order_cutoff:
                     target += self.expected_curry_tikka() + batch['yield']
@@ -1100,7 +1155,12 @@ class Demo:
         # Include newly created replenishment tasks.
         task_by_id = {task['id']: task for task in self.tasks}
         dish_by_id = {dish['id']: dish for dish in self.dishes}
+        if not self.indian:
+            self._schedule_american_fries(task_by_id, dish_by_id)
         workers = self.workers()
+        # Each dedicated packer has one bench. Spare workers cannot give a
+        # single bench more than one minute of packing time per tick.
+        packers = [worker for worker in workers if 'packing' in worker['skills']][:self.specs['Packing']['slots']]
         assignments = {w['name']: [] for w in workers}
         active = Counter()
         for task in self.tasks:
@@ -1154,8 +1214,9 @@ class Demo:
             if task.get('borrowed'):
                 group = 'curry'
             positions = task.get('positions', 1)
-            minimum_remaining = 1e-8 if self.indian and station == 'Packing' else 0
-            eligible_workers = [w for w in workers if group in w['skills'] and w['remaining'] > minimum_remaining]
+            minimum_remaining = 1e-8 if station == 'Packing' else 0
+            station_workers = packers if station == 'Packing' else workers
+            eligible_workers = [w for w in station_workers if group in w['skills'] and w['remaining'] > minimum_remaining]
             if self.indian and group == 'prep':
                 # Preserve scarce station chefs when the scheduled helper can
                 # do bulk prep. Otherwise use the chef with less line work.
@@ -1175,13 +1236,9 @@ class Demo:
                         continue
                 if active[station] + positions > slots or (task['hands'] > 0 and not eligible_workers):
                     continue
-                if self.indian and not task.get('ingredients_reserved'):
-                    ingredients = task.get('ingredients', {})
-                    if any(self.stock[c] < count for c, count in ingredients.items()):
+                if (self.indian or task.get('ingredients')) and not task.get('ingredients_reserved'):
+                    if not self._reserve_task_ingredients(task):
                         continue
-                    for component, count in ingredients.items():
-                        self.stock[component] -= count
-                    task['ingredients_reserved'] = True
                 if task.get('naan_batch'):
                     self._share_naan_handling(task, ordered_tasks, task_by_id)
                 if task.get('indian_load'):
@@ -1216,13 +1273,18 @@ class Demo:
             if task['hands'] <= 1e-8 and task['elapsed'] <= 0:
                 task['status'] = 'done'
                 task['finished_at'] = self.minute
-                if self.indian and station == 'Packing':
+                if station == 'Packing':
                     active[station] -= positions
                 for member in task.get('batch_members', []):
                     task_by_id[member].update(status='done', finished_at=self.minute)
                 if task['component']:
-                    self.stock[task['component']] += task.get('batch_yield', 40)
-                    self.prep_batches[task['component']] += 1
+                    component = task['component']
+                    portions = task.get('batch_yield', 40)
+                    self.stock[component] += portions
+                    self.prep_batches[component] += 1
+                    if component == american.FRIES:
+                        expires = self.minute + american.FRIES_BATCH['hold_minutes']
+                        self.held_fries.append([expires, portions])
         self.worker_activity = [{'role': w['name'], 'assignments': assignments[w['name']], 'minutes_used': round(1-w['remaining'], 4)} for w in workers]
         for dish in self.dishes:
             if not dish['done'] and all(t['status'] == 'done' for t in dish['tasks']):

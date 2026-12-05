@@ -2,7 +2,7 @@
 from datetime import date
 from functools import lru_cache
 
-VERSION = 'american-v4'
+VERSION = 'american-v5'
 # LG500 manufacturer reference: 3 lb per basket. Piece mass and unit count
 # are scenario estimates, not measurements of the reference restaurant.
 FRYER_UNITS = 6
@@ -109,11 +109,14 @@ STATIONS = {'Grill': (12, 'hot'), 'Fry': (FRYER_UNITS*BASKETS_PER_FRYER, 'hot'),
             'Packing': (4, 'packing'), 'Prep': (1, 'prep')}
 BATCHES = {'Vegetables': {'elapsed': 15, 'hands': 12, 'yield': 40},
            'Sauce portions': {'elapsed': 10, 'hands': 8, 'yield': 60}}
+FRIES = 'Prepared fries'
+# Scenario estimates for a shared basket load and a short quality holding window.
+FRIES_BATCH = {'elapsed': 4, 'hands': 1.5, 'yield': 6, 'hold_minutes': 7}
 
 
-def recipe(name, family, steps, weight, components=('Vegetables',), batches=1):
+def recipe(name, family, steps, weight, components=('Vegetables',), batches=1, assembly_hands=.6):
     return dict(name=name, family=family, steps=steps, weight=weight,
-                components=list(components), batches=batches,
+                components=list(components), batches=batches, assembly_hands=assembly_hands,
                 basis='Scenario estimate; elapsed station time and hands-on labor are separate.'
                       + (' Baskets hold up to 24 estimated two-ounce pieces. Compatible waiting wings may share cooking; each order keeps its own finishing and handoff.' if family == 'Wings' else ''))
 
@@ -121,7 +124,7 @@ def recipe(name, family, steps, weight, components=('Vegetables',), batches=1):
 # First four indices retained for explicit routing checks. Non-wing cooking steps
 # run in parallel, then assembly; wing batches each fry then sauce in sequence.
 CATALOG = [
-    recipe('Burger & fries', 'Burgers', [('Grill', 8, 2), ('Fry', 4, .8)], 12),
+    recipe('Burger & fries', 'Burgers', [('Grill', 8, 2)], 12, ('Vegetables', FRIES)),
     recipe('Grilled chicken & salad', 'Chicken', [('Grill', 10, 2.5), ('Cold', 2, 1.5)], 5),
     recipe('Fried chicken & slaw', 'Chicken', [('Fry', 9, 2), ('Cold', 1, .8)], 6),
     recipe('House salad', 'Salads', [('Cold', 3, 2.5)], 4),
@@ -143,10 +146,10 @@ CATALOG += [
     recipe('Chicken quesadilla', 'Grill plates', [('Grill', 10, 3)], 4),
     recipe('Vegetable quesadilla', 'Grill plates', [('Grill', 6, 2)], 3),
     recipe('Chicken garden salad', 'Salads', [('Grill', 10, 2), ('Cold', 3, 2.5)], 4),
-    recipe('Fries', 'Sides and starters', [('Fry', 4, .8)], 6, ()),
+    recipe('Fries', 'Sides and starters', [], 6, (FRIES,)),
     recipe('Onion rings', 'Sides and starters', [('Fry', 5, 1)], 4, ()),
     recipe('Cheese sticks', 'Sides and starters', [('Fry', 5, 1)], 4, ()),
-    recipe('Loaded fries', 'Sides and starters', [('Fry', 4, 1)], 4),
+    recipe('Loaded fries', 'Sides and starters', [], 4, ('Vegetables', FRIES), assembly_hands=.8),
     recipe('Slaw', 'Sides and starters', [('Cold', 2, 1.5)], 3),
 ]
 BY_NAME = {r['name']: r for r in CATALOG}
@@ -154,12 +157,9 @@ BY_NAME = {r['name']: r for r in CATALOG}
 
 def offered_menu(rng, channel, size):
     """Draw food before admission, so rejecting an order cannot change later food."""
-    choices = rng.choices(range(len(CATALOG)),
-                          weights=[r['weight'] if channel != 'Dine-in' or r['family'] != 'Sides and starters' else 0
-                                   for r in CATALOG], k=size)
-    if channel == 'Dine-in' and size >= 2 and rng.random() < .4:
-        choices.append(next(i for i, r in enumerate(CATALOG) if r['name'] == 'Onion rings'))
-    return choices
+    weights = [r['weight'] if channel != 'Dine-in' or r['family'] != 'Sides and starters' else 0
+               for r in CATALOG]
+    return rng.choices(range(len(CATALOG)), weights=weights, k=size)
 
 
 def plan(seats, service_date, diners, pickup, delivery):
@@ -183,7 +183,7 @@ def plan(seats, service_date, diners, pickup, delivery):
                              cooks=LUNCH_COOKS if h < 16 else DINNER_COOKS) for i, h in enumerate(range(11, 22))],
                 lunch_cooks=LUNCH_COOKS, dinner_cooks=DINNER_COOKS, labor_hours=162,
                 staffing_note='8 line cooks before 4 PM; 14 after. Finishing specialists: 3 / 6, plus the shared lead. Packers: 2 / 4. Prep support: 11 AM–noon and 3–6 PM.',
-                equipment_note='Six twin-basket fryers: 12 baskets, up to 24 estimated two-ounce wing pieces each. Compatible waiting wings can share a cook cycle; other fried items use one basket per portion.',
+                equipment_note='Six twin-basket fryers share 12 baskets. Fries cook in shared batches and are held briefly for service. Compatible raw wings can share a load in the same fryers.',
                 seat_turns=round(diners/seats, 2),
                 demand_targets=dict(diners=diners, pickup=pickup, delivery=delivery),
                 sources=[dict(label='Scenario assumptions and model', url='/documentation')], closed=False)

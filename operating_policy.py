@@ -22,7 +22,7 @@ def run(config, policy, seed, legacy=False):
                 cancel_comp_required=sum(model.recovery_counts.values()), completed=model.served_tickets,
                 accepted=model.online_demand['accepted'], refused=model.online_demand['unavailable'],
                 attempted=model.online_demand['attempted'], schedule_declined=model.online_demand['schedule_declined'],
-                provider_unavailable=model.online_demand['provider_unavailable'], closed=model.online_demand['closed'],
+                provider_unavailable=model.online_demand['provider_unavailable'],
                 direct_pickup_refused=model.online_demand['direct_pickup_refused'], unseated_guests=model.unseated,
                 p90=durations[int((len(durations)-1)*.9)] if durations else 0,
                 maximum=max(durations,default=0), mean=mean(durations) if durations else 0,
@@ -33,7 +33,7 @@ def run(config, policy, seed, legacy=False):
 def summarize(rows):
     return {key:round(mean(row[key] for row in rows),2) for key in
             ('service_completed','cancel_comp_required','completed','accepted','refused','attempted',
-             'schedule_declined','provider_unavailable','closed','direct_pickup_refused','unseated_guests',
+             'schedule_declined','provider_unavailable','direct_pickup_refused','unseated_guests',
              'p90','maximum','mean','overrun')}
 
 

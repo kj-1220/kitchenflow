@@ -1,6 +1,8 @@
 const $ = (id) => document.getElementById(id);
 const fmt = (n) =>
   Number(n).toLocaleString(undefined, { maximumFractionDigits: 1 });
+const quantity = (count, singular, plural = singular + "s") =>
+  `${fmt(count)} ${count === 1 ? singular : plural}`;
 const esc = (value) =>
   String(value).replace(
     /[&<>"']/g,
@@ -206,7 +208,7 @@ function chart(d) {
 }
 function renderService(k, seats) {
   $("room-stats").innerHTML =
-    `<span><strong>${k.occupied_tables}/${k.tables}</strong> Tables Occupied</span><span><strong>${k.occupied_seats}/${seats}</strong> Guests Seated</span><span><strong>${k.waiting_guests}</strong> waiting</span>`;
+    `<span><strong>${k.occupied_tables} of ${k.tables}</strong> tables occupied</span><span><strong>${k.occupied_seats} of ${seats}</strong> seats occupied</span><span><strong>${k.waiting_guests}</strong> waiting</span>`;
   $("floor").innerHTML = k.table_map
     .map(
       (t) =>
@@ -214,18 +216,21 @@ function renderService(k, seats) {
     )
     .join("");
   $("room-total").textContent =
-    `${k.guests_seated_today} guests seated since ${hourLabel(profiles[current.config.cuisine].open_hour)}. ${seats} seats.`;
+    `The restaurant has seated ${quantity(k.guests_seated_today, "guest")} since ${hourLabel(profiles[current.config.cuisine].open_hour)}.`;
   $("online-stats").innerHTML =
     `<span><strong>${k.open_delivery}</strong> open delivery tickets</span><span><strong>${k.open_pickup}</strong> pickup tickets</span>`;
   const tickets = k.tickets.filter((t) => t.channel !== "Dine-in");
   $("delivery-queue").innerHTML = tickets.length
     ? tickets
         .map(
-          (t) =>
-            `<article class="delivery-ticket"><header><strong>#${t.id} · ${esc(t.origin || t.provider || "Unspecified")} · ${esc(t.channel)}</strong><span>${t.age} min</span></header><p>${esc(t.items.map(displayName).join(", "))}</p><span class="hint">${t.handoff ? esc(t.handoff) : t.remaining + " of " + t.items.length + " dishes unfinished"}</span>${t.current_estimate ? `<p>Ready around ${esc(t.current_estimate.ready_at || "Beyond forecast horizon")}</p>` : ""}</article>`,
+          (t) => {
+            const estimate = t.current_estimate?.ready_at;
+            const ready = estimate ? `Expected ready time is ${esc(estimate)}.` : "Ready time is outside the forecast window.";
+            return `<article class="delivery-ticket"><header><strong>#${t.id} · ${esc(t.origin || t.provider || "Unspecified")} · ${esc(t.channel)}</strong><span>${t.age} min</span></header><p>${esc(t.items.map(displayName).join(", "))}</p><span class="hint">${t.handoff ? esc(t.handoff) : `${t.remaining} of ${quantity(t.items.length, "dish", "dishes")} unfinished`}</span>${t.current_estimate ? `<p>${ready}</p>` : ""}</article>`;
+          },
         )
         .join("")
-    : '<p class="hint">No open online orders</p>';
+    : '<p class="hint">No open online orders.</p>';
   $("channel-counts").textContent =
     k.open_unknown ? `${k.open_unknown} orders with unclassified service` : "";
   $("origin-workload").textContent =
@@ -237,21 +242,21 @@ function renderService(k, seats) {
 function renderWorkflow(d) {
   const k = d?.kitchen;
   $("flow-orders").textContent = k
-    ? `${k.open_tickets} Open Tickets · ${k.open_dishes} Unfinished Dishes`
+    ? `${quantity(k.open_tickets, "open ticket")}, ${quantity(k.open_dishes, "unfinished dish", "unfinished dishes")}`
     : "Awaiting orders";
   $("flow-kitchen").textContent = k
-    ? `${k.cooks} Cooks · ${k.capacity.bottleneck}`
+    ? `${quantity(k.cooks, "cook")} · ${k.capacity.bottleneck}`
     : "Awaiting service";
   const states = {
-    NORMAL: "Monitoring Capacity",
-    WATCHING: "Confirming Queue Growth",
-    OVERLOADED: "Overload Confirmed",
-    RECOVERING: "Checking Recovery",
+    NORMAL: "Monitoring capacity",
+    WATCHING: "Evaluating queue growth",
+    OVERLOADED: "Overload confirmed",
+    RECOVERING: "Checking recovery",
   };
   $("flow-agent").textContent = k
     ? k.capacity.deadline_risk
-      ? "Protecting Service Deadlines"
-      : states[k.status] || "Monitoring Capacity"
+      ? "Protecting service deadlines"
+      : states[k.status] || "Monitoring capacity"
     : "Ready to monitor";
   const counts = {};
   for (const control of Object.values(d?.ordering_controls || {}))
@@ -282,25 +287,16 @@ function closingView(done) {
     // include the morning carry-over, unlike the current open-ticket list.
     const dineInCompleted = k.completed_tickets - (current.online_demand.accepted || 0);
     $("closing-summary").textContent =
-      "Intake closed at " +
-      current.order_cutoff +
-      " with " +
-      current.open_at_intake_cutoff +
-      " open tickets. Kitchen cleared at " +
-      k.time +
-      ". " +
-      k.completed_tickets +
-      " kitchen tickets completed since opening: " +
-      fmt(dineInCompleted) +
-      " dine-in + " +
-      fmt(current.online_demand.accepted || 0) +
-      " online. " + fmt(k.service_recovery?.required || 0) + " tickets reached their cancel / comp limit.";
+      `Order intake closed at ${current.order_cutoff} with ${quantity(current.open_at_intake_cutoff, "open ticket")}. ` +
+      `The kitchen cleared at ${k.time} after completing ${quantity(k.completed_tickets, "ticket")} ` +
+      `(${fmt(dineInCompleted)} dine-in and ${fmt(current.online_demand.accepted || 0)} online). ` +
+      `${quantity(k.service_recovery?.required || 0, "ticket")} reached the cancel or comp limit.`;
     if (k.service_admission) {
       const a = k.service_admission;
       const demand = current.online_demand;
       $("closing-outcomes").innerHTML =
-        `<div><dt>Online orders</dt><dd>${fmt(demand.accepted || 0)} accepted / ${fmt(demand.attempted || 0)} attempts</dd><p>${fmt(demand.unavailable || 0)} not accepted · includes ${fmt(demand.direct_pickup_refused || 0)} direct pickups</p></div>` +
-        `<div><dt>Dine-in guests</dt><dd>${fmt(k.guests_seated_today)} seated / ${fmt(a.guest_arrivals)} arrivals</dd><p>${fmt(a.unseated_guests)} left before seating · ${a.walkouts == null ? "Departures after ordering not tracked" : fmt(a.walkouts) + " left before food"}</p></div>`;
+        `<div><dt>Online orders</dt><dd>${fmt(demand.accepted || 0)} of ${fmt(demand.attempted || 0)} accepted</dd><p>${quantity(demand.unavailable || 0, "refusal")}. This includes ${quantity(demand.direct_pickup_refused || 0, "direct pickup")}.</p></div>` +
+        `<div><dt>Dine-in guests</dt><dd>${fmt(k.guests_seated_today)} of ${fmt(a.guest_arrivals)} seated</dd></div>`;
     }
   }
 }
@@ -308,7 +304,6 @@ function showMonitor(live) {
   closingView(false);
   const ordering = $("online-ordering");
   if (!live) {
-    $("admission-status").hidden = true;
     $("throttle-state").textContent = "Ready to accept orders";
     $("pickup-quote").textContent = "Awaiting service";
   }
@@ -344,8 +339,8 @@ function render(d) {
   $("phase").textContent = d.complete
     ? "Kitchen cleared"
     : d.intake_closed
-      ? `Clearing ${k.open_tickets} accepted tickets${k.minute > profiles[d.config.cuisine].close_hour * 60 ? " · " + (k.minute - profiles[d.config.cuisine].close_hour * 60) + " min after close" : ""}`
-      : (surge ? "Dinner surge" : "Service") + " · closes at " + close;
+      ? `Clearing ${quantity(k.open_tickets, "accepted ticket")}${k.minute > profiles[d.config.cuisine].close_hour * 60 ? " · " + (k.minute - profiles[d.config.cuisine].close_hour * 60) + " min after close" : ""}`
+      : `${surge ? "Dinner surge. " : ""}Service closes at ${close}.`;
   const rangeStart =
     entry.timeRange === "dinner"
       ? 17
@@ -361,8 +356,8 @@ function render(d) {
   );
   const cap = k.capacity;
   const states = {
-    NORMAL: cap.pressure_pct > 100 ? "Monitoring" : "Within Capacity",
-    WATCHING: cap.deadline_risk ? "Turnaround at risk" : "Queue Growing",
+    NORMAL: cap.pressure_pct > 100 ? "Monitoring" : "Within capacity",
+    WATCHING: cap.deadline_risk ? "Turnaround at risk" : "Queue growing",
     OVERLOADED: "Overloaded",
     RECOVERING: "Checking recovery",
   };
@@ -387,17 +382,10 @@ function render(d) {
     (c) => c.state === "Paused",
   ).length;
   const admission = k.service_admission;
-  $("admission-status").hidden = !admission;
-  if (admission) {
-    $("direct-pickup-state").textContent = admission.pickup_state;
-    $("seating-state").textContent = admission.seating_state;
-    $("unseated-guests").textContent = fmt(admission.unseated_guests);
-    $("guest-walkouts").textContent = (admission.walkouts == null ? "Not tracked" : fmt(admission.walkouts));
-  }
   $("throttle-state").textContent = d.intake_closed
     ? "Closed for new orders"
     : pausedApps
-      ? `${pausedApps} delivery apps paused` +
+      ? `${quantity(pausedApps, "delivery app")} paused` +
         (admission
           ? ` · direct pickup ${admission.pickup_state.toLowerCase()}`
           : " · direct orders stay open")
@@ -407,19 +395,20 @@ function render(d) {
     .map((t) => t.current_estimate.ready_at);
   $("pickup-quote").textContent = readyTimes.length
     ? readyTimes[0] +
-      (readyTimes.length > 1 ? " · " + readyTimes.length + " Open Orders" : "")
+      (readyTimes.length > 1 ? ` (${quantity(readyTimes.length, "open order")})` : "")
     : "No open pickup orders";
   const demand = d.online_demand || {};
   $("result-completed").textContent = fmt(k.completed_tickets);
   $("result-recovery").textContent = fmt(k.service_recovery?.required || 0);
   $("result-within-limit").textContent = fmt(k.service_recovery?.completed_before_limit || 0);
-  $("order-attempts").textContent = `· Online: ${fmt(demand.attempted || 0)} attempted · ${fmt(demand.accepted || 0)} accepted · ${fmt(demand.unavailable || 0)} not accepted`;
+  $("unseated-guests").textContent = fmt(k.service_admission.unseated_guests);
+  $("order-attempts").textContent = `· ${quantity(demand.attempted || 0, "online attempt")}`;
   // All accepted tickets remain either open or completed, including carry-over.
   $("orders-dine-in").textContent = fmt(k.completed_tickets + k.open_tickets - (demand.accepted || 0));
   $("orders-normal").textContent = fmt(demand.accepted_normal ?? ((demand.accepted || 0) - (demand.accepted_busy || 0)));
   $("orders-busy").textContent = fmt(demand.accepted_busy || 0);
   $("orders-refused").textContent = `${fmt(demand.unavailable || 0)} (${demand.attempted ? fmt(100 * (demand.unavailable || 0) / demand.attempted) : 0}%)`;
-  $("result-accepted").textContent = `${fmt(demand.accepted || 0)} / ${fmt(demand.attempted || 0)}`;
+  $("result-accepted").textContent = `${fmt(demand.accepted || 0)} of ${fmt(demand.attempted || 0)}`;
   $("result-refused").textContent = fmt(demand.unavailable || 0);
   $("ordering-dine-in").textContent = `${k.open_dine_in} open`;
   $("ordering-pickup").textContent = `${k.open_pickup} open`;
@@ -438,9 +427,9 @@ function render(d) {
     ? cap.queue_growing
       ? "Unfinished work is growing."
       : "Unfinished work is steady or falling."
-    : `Next capacity check in 5 minutes`;
+    : "The first capacity check is in five minutes.";
   $("capacity-reason").textContent = cap.pressure_pct
-    ? `${cap.bottleneck} · ${fmt(cap.pressure_pct / 100)}× capacity. ${queue}`
+    ? `${cap.bottleneck} is at ${fmt(cap.pressure_pct / 100)}× capacity. ${queue}`
     : "No work waiting.";
   $("delivery-app-status").innerHTML = Object.entries(d.platforms)
     .map(([name, platform]) => {
@@ -448,13 +437,13 @@ function render(d) {
       const pending = control.pending;
       const detail =
         control.state === "Busy Mode"
-          ? `${control.effect} +${control.extra_minutes} min · until ${control.busy_until}`
+          ? `${control.effect} increases by ${quantity(control.extra_minutes, "minute")} until ${control.busy_until}.`
           : control.state === "Paused"
-            ? "New orders stopped"
+            ? "New orders are paused."
             : control.state === "Closed"
-              ? "Ordering closed for the day"
-              : "New orders open";
-      return `<article class="delivery-app"><h3>${esc(name)}</h3><strong class="app-intake" data-intake="${esc(control.state)}">${esc(control.state)}</strong><p>${esc(detail)}</p>${pending ? '<p class="hint">Status change pending</p>' : control.updated_at ? `<p class="hint">Changed at ${esc(control.updated_at)}</p>` : ""}${name === "Grubhub" && control.state === "Busy Mode" ? "<small>Grubhub-managed deliveries</small>" : ""}</article>`;
+              ? "Ordering has closed for the day."
+              : "The app is accepting new orders.";
+      return `<article class="delivery-app"><h3>${esc(name)}</h3><strong class="app-intake" data-intake="${esc(control.state)}">${esc(control.state)}</strong><p>${esc(detail)}</p>${pending ? '<p class="hint">Status change pending.</p>' : control.updated_at ? `<p class="hint">Status changed at ${esc(control.updated_at)}.</p>` : ""}</article>`;
     })
     .join("");
   $("chef-activity").innerHTML = (k.worker_activity || [])
@@ -481,7 +470,7 @@ function render(d) {
         " min to clear"
       : "No station backlog";
   $("bottleneck").textContent = k.blocked_components.length
-    ? "Waiting for prep: " + k.blocked_components.join(", ")
+    ? `Waiting for prepared ingredients (${k.blocked_components.join(", ")})`
     : "";
   $("service-targets").hidden = !k.service_metrics?.length;
   $("service-target-rows").innerHTML = (k.service_metrics || [])
@@ -496,14 +485,14 @@ function render(d) {
     ? k.tickets
         .map(
           (t) =>
-            `<tr><td>#${t.id}<br><span class="hint">${esc(t.origin || "Unspecified")} · ${esc(t.channel)}</span></td><td class="ticket-items">${esc(t.items.map(displayName).join(", "))}<br><span class="hint">${t.recovery_required ? "Cancel / comp needed" : t.handoff ? esc(t.handoff) : t.remaining + " unfinished"}</span></td><td>${t.age} min${t.service_limit_minutes ? `<br><span class="hint">Cancel / comp limit ${t.service_limit_minutes} min</span>` : ""}</td></tr>`,
+            `<tr><td>#${t.id}<br><span class="hint">${esc(t.origin || "Unspecified")} · ${esc(t.channel)}</span></td><td class="ticket-items">${esc(t.items.map(displayName).join(", "))}<br><span class="hint">${t.recovery_required ? "Cancel or comp needed" : t.handoff ? esc(t.handoff) : t.remaining + " unfinished"}</span></td><td>${t.age} min${t.service_limit_minutes ? `<br><span class="hint">Cancel or comp limit (${t.service_limit_minutes} min)</span>` : ""}</td></tr>`,
         )
         .join("")
     : '<tr><td colspan="3">No unfinished tickets.</td></tr>';
   $("components").innerHTML = k.components
     .map(
       (c) =>
-        `<div class="component"><strong>${esc(displayName(c.name))}</strong><span>${c.portions} portions${c.replenishing ? " · replenishing" : ""}</span></div>`,
+        `<div class="component"><strong>${esc(displayName(c.name))}</strong><span>${quantity(c.portions, "portion")}${c.replenishing ? " · replenishing" : ""}</span></div>`,
     )
     .join("");
   chart(d);
@@ -616,10 +605,6 @@ const menuDescriptions = {
     "Bread",
     "Rolled, baked in the tandoor, then buttered and cut. One per dine-in guest.",
   ],
-  "Burger & fries": [
-    "Mains",
-    "The burger grills while the fries cook in the fryer. Both must finish before plating.",
-  ],
   "Grilled chicken & salad": [
     "Mains",
     "Chicken uses the grill while the cold station prepares the salad.",
@@ -632,7 +617,6 @@ const menuDescriptions = {
     "Mains",
     "Assembled from prepared vegetables at the cold station.",
   ],
-  "Fried starter": ["Shared Starter", "Fried starter served to share."],
 };
 
 function renderMenu(profile, indian) {
@@ -654,19 +638,22 @@ function renderMenu(profile, indian) {
       ([name, recipes]) =>
         `<section class="recipe-group"><h3 class="menu-group">${esc(displayName(name))}</h3>${recipes
           .map((recipe) => {
+            const batchFries = !indian && recipe.components.includes("Prepared fries");
             const [group, description] =
               indian && recipe.family
                 ? [
                     recipe.family,
-                    (recipe.portions > 1 ? `~${recipe.portions} portions · ` : "") + (recipe.family === "Combinations" ? "Curry and bread can cook in parallel" : recipe.step_dependencies?.filter(deps => !deps.length).length > 1 ? "Separate portions can cook in parallel" : recipe.steps.map(step => displayName(step[0])).join(" → ")),
+                    (recipe.portions > 1 ? `About ${recipe.portions} portions. ` : "") + (recipe.family === "Combinations" ? "Curry and bread can cook in parallel." : recipe.step_dependencies?.filter(deps => !deps.length).length > 1 ? "Separate portions can cook in parallel." : recipe.steps.map(step => displayName(step[0])).join(" → ")),
                   ]
                 : [
                     recipe.family || "Other Dishes",
                     recipe.family === "Wings"
-                      ? `${recipe.batches} basket${recipe.batches > 1 ? "s" : ""}, up to ${recipe.basket_capacity} pieces each; compatible waiting wings may share cooking, then finish separately.`
-                      : recipe.steps
-                          .map((step) => displayName(step[0]))
-                          .join(" + ") + " · then assembly and handoff",
+                      ? `A basket holds up to ${recipe.basket_capacity} pieces. Compatible wings can cook together.`
+                      : batchFries
+                        ? recipe.steps.length
+                          ? "Grill the burger and add a portion of fries during assembly."
+                          : "Fries are portioned from a shared batch."
+                        : `Preparation uses ${recipe.steps.map((step) => displayName(step[0])).join(" and ")} before assembly and handoff.`,
                   ];
             // Wings have sequential cook/finish steps within each parallel basket.
             const operations = recipe.steps.map(
@@ -695,44 +682,43 @@ function renderMenu(profile, indian) {
                 });
                 return Math.max(0, ...paths);
               }
-              return recipe.family === "Wings" ? ranges.reduce((total, r) => total + r[bound], 0) : Math.max(...ranges.map(r => r[bound]));
+              return recipe.family === "Wings" ? ranges.reduce((total, r) => total + r[bound], 0) : Math.max(0, ...ranges.map(r => r[bound]));
             });
             const duration =
               times[0] === times[1] ? fmt(times[0]) : numberOrRange(times);
-            const steps = operations
+            const detailSteps = batchFries ? [...operations, ["Expo", 1, recipe.assembly_hands]] : operations;
+            const steps = detailSteps
               .map(
                 ([station, elapsed, hands]) =>
                   `<tr><td>${esc(displayName(station))}</td><td>${numberOrRange(elapsed)} min</td><td>${hands === "continuous" ? "Recurring attention" : fmt(hands) + " min"}</td></tr>`,
               )
               .join("");
             const prep = recipe.components.map(displayName).join(", ");
-            return `<div class="recipe-entry" data-search="${esc((recipe.name + " " + group).toLowerCase())}"><details class="menu-dish"><summary><span class="dish-copy"><strong>${esc(displayName(recipe.name))}</strong><span>${esc(description)}</span></span><span class="dish-time">${duration} min</span></summary>
-   <div class="dish-detail"><table><thead><tr><th>Station</th><th>Station time</th><th>Cook time</th></tr></thead><tbody>${steps}</tbody></table>${prep ? `<p>Prepared ingredients · ${esc(prep)}</p>` : ""}</div></details></div>`;
+            const timing = batchFries && !recipe.steps.length ? "From batch" : `${duration} min`;
+            return `<div class="recipe-entry" data-search="${esc((recipe.name + " " + group).toLowerCase())}"><details class="menu-dish"><summary><span class="dish-copy"><strong>${esc(displayName(recipe.name))}</strong><span>${esc(description)}</span></span><span class="dish-time">${timing}</span></summary>
+   <div class="dish-detail"><table><thead><tr><th>Station</th><th>Station time</th><th>Cook time</th></tr></thead><tbody>${steps}</tbody></table>${prep ? `<p>Uses ${esc(prep.toLowerCase())}.</p>` : ""}</div></details></div>`;
           })
           .join("")}</section>`,
     )
     .join("");
   const rules = indian
     ? [
-        ["Dine-in", "One entrée and one garlic naan per guest."],
+        ["Dine-in", "Each guest orders one entrée and receives one garlic naan."],
         [
           "Pickup and Delivery",
-          "2–8 items per order (estimated). Rice is included with curries.",
+          "Orders contain an estimated two to eight items. Curries include rice.",
         ],
-        ["Handoff", "Plating · 36 seconds per dish that needs plating. Pickup and delivery packing · 20 seconds per order."],
+        ["Handoff", "Plating takes 36 seconds for each dish that requires it. Packing takes 20 seconds per pickup or delivery order."],
       ]
     : [
-        [
-          "Dine-in",
-          "One main per guest. Shared starter on 40% of tickets for parties of two or more.",
-        ],
+        ["Dine-in", "Each guest orders one main."],
         [
           "Pickup and Delivery",
-          "One to three menu items per order. Compatible waiting wings may share a basket; every item retains its own sauce finishing and handoff.",
+          "Each order contains one to three items. Compatible wings can share a basket. The kitchen finishes each order separately.",
         ],
         [
           "Handoff",
-          "Assembly · 1 min per item. Dine-in handoff · 2 min per ticket. Packing · 2 min plus 0.5 min per item.",
+          "Assembly takes one minute per item. Dine-in handoff takes two minutes per ticket. Final packing takes 20 seconds per order.",
         ],
       ];
   $("order-pattern").innerHTML = rules
@@ -741,13 +727,13 @@ function renderMenu(profile, indian) {
   $("menu-notes").innerHTML = paragraphs(
     indian
       ? [
-          "Standalone tandoor dishes and appetizers cook from raw. Three chicken curries use batch-cooked tikka. Waiting naan share loads of up to 12.",
+          "Standalone tandoor dishes and appetizers cook from raw. Three chicken curries use batch-cooked tikka. Up to 12 naan can share a load.",
           "Compatible servings can share a steamer load of up to seven or a fryer basket of up to three. These are estimates from comparable equipment.",
-          "Preparation times include estimates. Queueing and ticket handoff are separate.",
+          "The times shown estimate preparation. Queuing and handoff add to the total time.",
         ]
       : [
-          `${profile.stations.Fry.slots} fryer baskets · up to ${profile.recipes.find(r => r.family === "Wings").basket_capacity} wing pieces per basket (estimated). Compatible wings share cooking, with separate finishing.`,
-          "Preparation times are estimated. Queueing, assembly and handoff are separate.",
+          `The kitchen has ${profile.stations.Fry.slots} fryer baskets. Each holds up to an estimated ${profile.recipes.find(r => r.family === "Wings").basket_capacity} wing pieces. Compatible wings can cook together, and the kitchen finishes each order separately.`,
+          "The times shown estimate preparation. Queuing, assembly, and handoff add to the total time.",
         ],
   );
 }
@@ -789,12 +775,12 @@ function renderTraffic(profile, plan) {
     day + (plan?.scenario_label ? " · " + plan.scenario_label : "");
   $("peak-title").textContent = closed
     ? "Closed for service"
-    : `Busiest window · ${hourLabel(start)}–${hourLabel(start + 3)}`;
+    : `Busiest period from ${hourLabel(start)} to ${hourLabel(start + 3)}`;
   $("peak-share").textContent = closed
     ? "No arrivals are scheduled on this date."
-    : `${fmt(100 * peakShare)}% of the day's expected ${noun}.`;
+    : `This window accounts for ${fmt(100 * peakShare)}% of the day's expected ${noun}.`;
   $("traffic-caption").textContent =
-    `Share of expected ${noun} in each hour · ${plan?.demand_kind === "scenario" ? "planned pattern" : "historical baseline"}`;
+    `Expected share of daily ${noun} by hour`;
   $("traffic-figure").hidden = closed;
   $("traffic-plot").innerHTML = shares
     .map((share, i) => {
@@ -817,7 +803,8 @@ function renderPreset() {
       hourly_shares: p?.hourly_shares || profiles[cuisine].hourly_shares,
     },
     indian = cuisine === "Indian";
-  renderMenu(profile, indian);
+  const menuRecipes = profile.recipes.filter((recipe) => recipe.id !== "open-items");
+  renderMenu({ ...profile, recipes: menuRecipes }, indian);
   $("scenario").querySelector('option[value="expected"]').textContent = indian
     ? "Observed demand patterns"
     : "Planned weekly demand";
@@ -836,7 +823,7 @@ function renderPreset() {
         ? "Afternoon Service"
         : "Full-Day Service";
   $("dinner-window").textContent = p?.closed
-    ? "Closed Tuesday"
+    ? "Closed on Tuesdays"
     : p
       ? `${hourLabel(from)} – ${hourLabel(to)}`
       : "Loading hours…";
@@ -858,7 +845,7 @@ function renderPreset() {
   $("arrival-open").textContent = hourLabel(profile.open_hour);
   $("arrival-close").textContent = hourLabel(profile.close_hour);
   $("menu-driver").textContent =
-    `${profile.recipes.length} menu items · recipe and station timings`;
+    `${quantity(menuRecipes.length, "menu item")} with preparation times`;
   $("station-inputs").innerHTML = Object.entries(profile.stations)
     .map(
       ([station, spec]) =>
@@ -868,14 +855,14 @@ function renderPreset() {
   $("kitchen-notes").innerHTML = paragraphs(
     indian
       ? [
-          "Line: curry, appetizer and tandoor chefs. Handoff: packer and server. From 5 PM: one helper and one server/runner.",
-          "One tandoor: 12 bread positions; 8 skewer positions assumed. Both share the tandoor chef. Curry: four burners, plus the appetizer burner when free.",
+          "Curry, appetizer, and tandoor chefs staff the line. A packer and server handle handoff. A helper and a server who also runs food join at 5 PM.",
+          "One chef runs the tandoor, with 12 bread positions and an estimated eight skewer positions. Curry uses four burners and can borrow the appetizer burner when it is free.",
           "Separate fryers for vegetarian and meat dishes. Rice and curry base refill in batches of 40.",
         ]
       : [
-          p?.staffing_note || "Loading fixed station coverage…",
+          "Dedicated staff handle finishing and packing. The working lead supports the hot line, finishing, and preparation.",
           p?.equipment_note || "Loading equipment specification…",
-          "Prep coverage · 11 AM–noon and 3–6 PM. Start with 80 vegetable portions and 120 sauce portions; replenish finite batches of 40 and 60.",
+          "Prep is staffed from 11 AM to noon and from 3 to 6 PM. The afternoon shift replenishes vegetables and sauces. Fries cook in shared batches.",
         ],
   );
   $("target-rows").innerHTML = (indian ? [] : profile.weekly_targets)
@@ -884,17 +871,7 @@ function renderPreset() {
         `<tr><td>${["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][i]}</td><td>${target.daily_covers}</td><td>${target.pickup_orders}</td><td>${target.delivery_orders}</td></tr>`,
     )
     .join("");
-  $("seasonal-baseline").hidden = !indian;
-  $("demand-details-title").textContent = indian ? "Demand History" : "Weekly Demand";
-  $("seasonal-baseline").textContent =
-    indian && p?.demand_basis
-      ? `Forecast baseline: ${p.demand_basis.baseline_date || "available weekday average"}${p.demand_basis.method?.toLowerCase().includes("fallback") ? " (fallback)" : ""}`
-      : "";
-  $("traffic-basis").textContent = indian
-    ? p?.demand_basis
-      ? `Baseline: ${p.demand_basis.baseline_date || "available weekday average"}${p.demand_basis.method?.toLowerCase().includes("fallback") ? " (fallback)" : ""}`
-      : "Loading historical baseline…"
-    : "Estimated weekly demand";
+  $("weekly-demand").hidden = indian;
   $("kitchen-driver").textContent =
     `${profile.seats} seats · ${p ? p.dinner_cooks + " dinner cooks" : "Loading staffing…"}`;
   $("traffic-driver").textContent = p
@@ -914,7 +891,6 @@ function renderPreset() {
     metric(p ? p.diners : "…", "Dine-in guests") +
     metric(p ? p.pickup : "…", "Pickup orders") +
     metric(p ? p.delivery : "…", "Delivery orders");
-  renderCalibration(entry?.calibration || entry?.snapshot?.calibration);
   renderTraffic(profile, p);
   $("hourly-inputs").innerHTML = profile.hourly_shares
     .map(
@@ -922,75 +898,13 @@ function renderPreset() {
         `<tr><td>${hourLabel(i + profile.open_hour)}</td><td>${p?.closed ? 0 : fmt(100 * share)}%</td>${["diners", "pickup", "delivery"].map((key) => `<td>${p ? fmt(p[key] * share) : "…"}</td>`).join("")}</tr>`,
     )
     .join("");
-  $("toast-origin-section").hidden = !(indian && p);
-  if (!indian && p) {
+  if (p) {
     $("hourly-inputs").innerHTML = p.hourly
       .map(
         (r, i) =>
           `<tr><td>${hourLabel(r.hour)}</td><td>${fmt(100 * p.hourly_shares[i])}%</td><td>${r.diners}</td><td>${fmt(p.pickup * p.channel_shares.Pickup[i])}</td><td>${fmt(p.delivery * p.channel_shares.Delivery[i])}</td></tr>`,
       )
       .join("");
-  }
-  if (indian && p) {
-    $("target-rows").innerHTML = p.history
-      .map(
-        (r) =>
-          `<tr><td>${esc(r.date)}${r.role ? " · " + esc(r.role) : ""}</td><td>${r.diners}</td><td>${r.pickup}</td><td>${r.delivery}</td></tr>`,
-      )
-      .join("");
-    $("hourly-inputs").innerHTML = p.hourly
-      .map(
-        (r, i) =>
-          `<tr><td>${hourLabel(r.hour)}</td><td>${fmt(100 * p.hourly_shares[i])}%</td><td>${r.diners}</td><td>${fmt(p.pickup * p.channel_shares.Pickup[i])}</td><td>${fmt(p.delivery * p.channel_shares.Delivery[i])}</td></tr>`,
-      )
-      .join("");
-    const services = ["Dine-in", "Pickup", "Delivery", "Unknown"];
-    const origins = new Map();
-    const totals = services.map(() => 0);
-    for (const r of p.toast.channels) {
-      if (!origins.has(r.origin))
-        origins.set(
-          r.origin,
-          services.map(() => 0),
-        );
-      const index = services.indexOf(r.channel);
-      if (index >= 0) {
-        origins.get(r.origin)[index] += r.count;
-        totals[index] += r.count;
-      }
-    }
-    const cells = (values) =>
-      values.map((n) => `<td>${n ? fmt(n) : "—"}</td>`).join("") +
-      `<td>${fmt(values.reduce((a, b) => a + b, 0))}</td>`;
-    $("toast-channels").innerHTML =
-      '<table class="origin-table"><thead><tr><th scope="col">Order source</th>' +
-      ["Dine-in", "Pickup", "Delivery", "Unclear service", "Total"]
-        .map((label) => `<th scope="col">${label}</th>`)
-        .join("") +
-      "</tr></thead><tbody>" +
-      [...origins]
-        .sort(
-          (a, b) =>
-            b[1].reduce((x, y) => x + y, 0) - a[1].reduce((x, y) => x + y, 0),
-        )
-        .map(
-          ([origin, values]) =>
-            `<tr><th scope="row">${esc(origin === "Unspecified" ? "Source not recorded" : origin)}</th>${cells(values)}</tr>`,
-        )
-        .join("") +
-      '</tbody><tfoot><tr><th scope="row">All orders</th>' +
-      cells(totals) +
-      "</tr></tfoot></table>";
-    const inferred = p.toast.channels
-      .filter(
-        (r) =>
-          r.channel === "Dine-in" && r.classification === "inferred from table",
-      )
-      .reduce((sum, r) => sum + r.count, 0);
-    $("toast-origin-note").textContent =
-      `${fmt(inferred)} dine-in orders inferred from table records. Unclear service: order type not recorded.`;
-  } else {
-    $("toast-channels").replaceChildren();
   }
   if (p) renderPlan(p);
 }
@@ -1019,6 +933,7 @@ async function showRoute() {
   if (!profiles) return;
   ++routeVersion;
   pause();
+  const home = location.pathname === "/";
   const params = new URLSearchParams(location.search);
   const requestedCuisine = params.get("cuisine");
   const explicitProfile = Object.hasOwn(profiles, requestedCuisine);
@@ -1095,12 +1010,12 @@ async function showRoute() {
     else link.removeAttribute("aria-current");
   });
   document.title = pages[page] + " · " + cuisine + " · KitchenFlow";
-  if (changed) {
+  if (changed || home) {
     resetMonitor();
     $("sources").replaceChildren();
   }
   renderPreset();
-  if (entry.snapshot) {
+  if (entry.snapshot && !home) {
     if (changed) $("activity").replaceChildren();
     render(entry.snapshot);
   }
@@ -1195,6 +1110,8 @@ async function start(replay = false, autoplay = !replay) {
     (!replay && !$("service-date").reportValidity())
   )
     return;
+  if (location.pathname === "/")
+    history.pushState(null, "", viewURL("simulation"));
   pause();
   selected.busy = true;
   controls();
@@ -1233,9 +1150,7 @@ async function start(replay = false, autoplay = !replay) {
     selected.session = result.session_id;
     selected.local = selected.session ? localPlayback(selected.session) : null;
     selected.snapshot = result;
-    selected.calibration = result.calibration;
-    renderCalibration(result.calibration);
-    if (entry === selected) {
+    if (entry === selected && location.pathname !== "/") {
       $("activity").replaceChildren();
       showMonitor(true);
       render(result);
@@ -1245,7 +1160,8 @@ async function start(replay = false, autoplay = !replay) {
     }
   } catch (error) {
     playback?.cancel().catch(() => {});
-    if (entry === selected && selected.serviceVersion === serviceVersion) status(error.message, true);
+    if (entry === selected && selected.serviceVersion === serviceVersion && location.pathname !== "/")
+      status(error.message, true);
   } finally {
     if (selected.serviceVersion === serviceVersion) {
       selected.busy = false;
@@ -1279,7 +1195,7 @@ async function advance() {
       : await selected.local.next();
     if (selected.serviceVersion !== serviceVersion) return;
     selected.snapshot = frame;
-    if (entry === selected) {
+    if (entry === selected && location.pathname !== "/") {
       render(selected.snapshot);
       if (
         selected.timeRange === "afternoon" &&
@@ -1294,7 +1210,7 @@ async function advance() {
       if (selected.snapshot.complete) status();
     }
   } catch (error) {
-    if (entry === selected && selected.serviceVersion === serviceVersion) {
+    if (entry === selected && selected.serviceVersion === serviceVersion && location.pathname !== "/") {
       pause();
       status(error.message, true);
     }
@@ -1348,24 +1264,6 @@ $("play").onclick = () => {
 };
 $("retry-updates").onclick = advance;
 $("replay").onclick = () => start(true);
-
-function renderCalibration(report) {
-  const target = $("calibration-evidence");
-  if (!report) {
-    target.innerHTML = "<p>Schedule-based admission active. No saved comparison for these settings.</p>";
-    return;
-  }
-  if (report.kind !== "operating_policy_search" || report.status !== "scheduler_admission") {
-    target.innerHTML = "<p>No current comparison available.</p>";
-    return;
-  }
-  const rows = [["service_completed","Completed without cancel / comp breach"],["cancel_comp_required","Cancel / comp needed"],["completed","Completed kitchen tickets"],["accepted","Online orders accepted"],["refused","Online orders not accepted"],["unseated_guests","Guests left before seating"],["maximum","Longest ticket time (min)"],["p90","90th-percentile ready time (min)"],["overrun","Kitchen minutes after closing"]];
-  const average = value => Number(value).toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1});
-  target.innerHTML = `<p>Incoming orders are checked against the actual production schedule and accepted commitments.</p>
-    <div class="scroll"><table class="policy-comparison"><caption>Average per service · ${report.baseline_samples.length} runs per policy</caption><thead><tr><th scope="col">Measure</th><th scope="col">Current policy</th><th scope="col">${esc(report.baseline_label)}</th></tr></thead><tbody>
-    ${rows.map(([key,label])=>`<tr><th scope="row">${label}</th><td>${average(report.validation[key])}</td><td>${average(report.baseline_validation[key])}</td></tr>`).join("")}
-    </tbody></table></div>`;
-}
 
 async function initialize() {
   try {

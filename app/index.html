@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>KitchenFlow</title>
     <link rel="icon" type="image/png" href="/icon.png" />
-    <link rel="stylesheet" href="/static/app.css?v=20261202-wordmark" />
+    <link rel="stylesheet" href="/static/app.css?v=20261205-results" />
   </head>
   <body>
     <main>
@@ -45,26 +45,26 @@
           <ol class="workflow-diagram">
             <li>
               <strong>Incoming Orders</strong>
-              <p>Dine-in · Pickup · Delivery</p>
+              <p>Dine-in, pickup, and delivery</p>
               <span id="flow-orders" class="flow-state"
                 >Awaiting orders</span
               >
             </li>
             <li>
               <strong>Kitchen Capacity</strong>
-              <p>Cooks · Equipment · Prepared Ingredients</p>
+              <p>Cooks, equipment, and prepared ingredients</p>
               <span id="flow-kitchen" class="flow-state">Awaiting service</span>
             </li>
             <li>
               <strong>Monitoring Agent</strong>
-              <p>Compare workload with available capacity</p>
+              <p>Compares workload with available capacity.</p>
               <span id="flow-agent" class="flow-state"
                 >Ready to monitor</span
               >
             </li>
             <li>
               <strong>Delivery App Status</strong>
-              <p>DoorDash · Uber Eats · Grubhub</p>
+              <p>DoorDash, Uber Eats, and Grubhub</p>
               <span id="flow-notifications" class="flow-state"
                 >Awaiting service</span
               >
@@ -107,7 +107,7 @@
                 id="replay"
                 class="secondary"
                 type="button"
-                title="Restart this same service, paused"
+                title="Restart this service in a paused state"
               >
                 Replay
               </button>
@@ -123,9 +123,9 @@
               <h3 id="order-outcomes-title">Order Outcomes <span id="order-attempts"></span></h3>
               <dl class="live-metrics">
                 <div><dt>Dine-in tickets</dt><dd id="orders-dine-in">0</dd></div>
-                <div><dt>Online · accepted normally</dt><dd id="orders-normal">0</dd></div>
-                <div><dt>Online · accepted in Busy Mode</dt><dd id="orders-busy">0</dd></div>
-                <div><dt>Online · not accepted</dt><dd id="orders-refused">0</dd></div>
+                <div><dt>Online accepted normally</dt><dd id="orders-normal">0</dd></div>
+                <div><dt>Online accepted in Busy Mode</dt><dd id="orders-busy">0</dd></div>
+                <div><dt>Online orders refused</dt><dd id="orders-refused">0</dd></div>
               </dl>
             </section>
 
@@ -152,7 +152,7 @@
                   <dd><span id="clearance">—</span> <small>min</small></dd>
                 </div>
               </dl>
-              <p class="hint">Estimated clearance of current work.</p>
+              <p class="hint">Estimated time to finish the current work.</p>
               <section id="online-ordering" aria-labelledby="ordering-heading">
                 <h3 id="ordering-heading">Order Status</h3>
                 <dl class="ordering-rows">
@@ -205,7 +205,7 @@
                 </div>
                 <span id="backlog-value">—</span>
               </div>
-              <p class="hint">Above 1× = more work than available capacity.</p>
+              <p class="hint">Above 1×, work exceeds available capacity.</p>
               <h3>Chefs at Work</h3>
               <div id="chef-activity"></div>
               <svg
@@ -292,45 +292,13 @@
             <h3>Service Results</h3>
             <dl class="detail-body live-metrics">
               <div><dt>Completed tickets</dt><dd id="result-completed">0</dd></div>
-              <div><dt>Online accepted / attempted</dt><dd id="result-accepted">0 / 0</dd></div>
-              <div><dt>Online not accepted</dt><dd id="result-refused">0</dd></div>
-              <div><dt>Cancel / comp needed</dt><dd id="result-recovery">0</dd></div>
-              <div><dt>Dine-in / delivery completed within limit</dt><dd id="result-within-limit">0</dd></div>
+              <div><dt>Online orders accepted</dt><dd id="result-accepted">0 of 0</dd></div>
+              <div><dt>Online orders refused</dt><dd id="result-refused">0</dd></div>
+              <div><dt>Cancel or comp needed</dt><dd id="result-recovery">0</dd></div>
+              <div><dt>Dine-in and delivery within limit</dt><dd id="result-within-limit">0</dd></div>
+              <div><dt>Guests left before seating</dt><dd id="unseated-guests">0</dd></div>
             </dl>
           </section>
-            <section id="admission-status" data-work-panel="results" class="detail-row work-panel is-inactive" hidden>
-              <h3>Intake and Guest Outcomes</h3>
-              <div class="detail-body admission-summary">
-              <section aria-labelledby="local-intake-title">
-                <h3 id="local-intake-title">Restaurant Intake</h3>
-                <dl class="admission-metrics">
-                  <div>
-                    <dt>Direct pickup</dt>
-                    <dd id="direct-pickup-state"></dd>
-                  </div>
-                  <div>
-                    <dt>Seating</dt>
-                    <dd id="seating-state"></dd>
-                  </div>
-                </dl>
-              </section>
-              <section aria-labelledby="guest-outcomes-title">
-                <h3 id="guest-outcomes-title">
-                  Guest Outcomes <span>Service to date</span>
-                </h3>
-                <dl class="admission-metrics guest-outcomes">
-                  <div>
-                    <dt>Left before seating</dt>
-                    <dd id="unseated-guests">0</dd>
-                  </div>
-                  <div>
-                    <dt>Left before food</dt>
-                    <dd id="guest-walkouts">0</dd>
-                  </div>
-                </dl>
-              </section>
-            </div>
-            </section>
 
           <section id="service-targets" data-work-panel="results" class="detail-row work-panel is-inactive" hidden>
             <h3>Order Completion</h3>
@@ -404,7 +372,7 @@
                     aria-label="Dining room tables"
                   ></div>
                   <p class="hint">
-                    <span class="legend-dot"></span> Awaiting food · Gray: available
+                    <span class="legend-dot"></span> Awaiting food. Gray tables are available.
                   </p>
                   <p id="room-total" class="hint"></p>
                 </div>
@@ -418,7 +386,7 @@
                     aria-label="Open delivery tickets"
                   >
                     <p class="hint">
-                      No open online orders
+                      No open online orders.
                     </p>
                   </div>
                   <p id="channel-counts" class="hint"></p>
@@ -460,7 +428,7 @@
           <div>
             <h2 id="menu-title"></h2>
             <p class="subtext">
-              Estimated preparation times; queueing and handoff excluded.
+              These estimates cover preparation. Queue and handoff times are tracked separately.
             </p>
             <label
               >Find a menu item
@@ -486,10 +454,6 @@
       </section>
       <section id="page-kitchen" aria-label="Kitchen" hidden>
         <div id="kitchen-metrics" class="metrics"></div>
-        <section class="reference" aria-labelledby="calibration-heading">
-          <h2 id="calibration-heading">Operating Policy Comparison</h2>
-          <div id="calibration-evidence"><p>Loading policy comparison…</p></div>
-        </section>
         <div class="kitchen-spread">
           <section>
             <h2>Station Capacity</h2>
@@ -514,7 +478,6 @@
         </div>
       </section>
       <section id="page-traffic" aria-label="Traffic" hidden>
-        <p id="seasonal-baseline" class="scenario-note"></p>
         <article class="traffic-story">
           <section class="peak-section">
             <div class="traffic-controls">
@@ -568,9 +531,8 @@
             </table>
           </div>
         </details>
-        <details class="reference">
-          <summary id="demand-details-title">Demand History</summary>
-          <p id="traffic-basis"></p>
+        <details id="weekly-demand" class="reference" hidden>
+          <summary>Weekly Demand</summary>
           <div class="scroll">
             <table>
               <thead>
@@ -584,15 +546,6 @@
               <tbody id="target-rows"></tbody>
             </table>
           </div>
-          <section id="toast-origin-section" hidden>
-            <h3>Order Sources</h3>
-            <p class="subtext">
-              Historical order counts by source and service · September
-              1–December 9, 2025
-            </p>
-            <div class="scroll" id="toast-channels"></div>
-            <p class="subtext" id="toast-origin-note"></p>
-          </section>
         </details>
       </section>
       <footer class="foot">
@@ -602,6 +555,6 @@
         </details>
       </footer>
     </main>
-    <script src="/static/app.js?v=20261205-monitor-label" defer></script>
+    <script src="/static/app.js?v=20261205-order-composition" defer></script>
   </body>
 </html>

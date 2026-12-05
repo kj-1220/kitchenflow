@@ -91,7 +91,7 @@ def inspect_layout(browser, base):
     assert 'up to 24 pieces' in page.locator('.menu-dish:visible').first.inner_text()
     page.goto(base+'/kitchen?cuisine=American')
     page.wait_for_function('entry?.plan')
-    assert '14 after' in page.locator('#kitchen-notes').inner_text()
+    assert '14' in page.locator('#kitchen-metrics').inner_text()
     assert 'Six twin-basket fryers' in page.locator('#kitchen-notes').inner_text()
     page.goto(base+'/menu?cuisine=Indian')
     page.wait_for_function('entry?.plan')
@@ -105,7 +105,7 @@ def inspect_layout(browser, base):
     page.fill('#menu-search', 'no-such-menu-item')
     assert page.locator('#menu-empty').is_visible()
     page.fill('#menu-search', '')
-    assert page.locator('.recipe-entry:visible').count() == 184
+    assert page.locator('.recipe-entry:visible').count() == 183
     assert not errors, errors
     (ROOT/'docs/layout_validation.json').write_text(json.dumps({
         'pages_checked': len(rows), 'geometry': rows,
@@ -278,11 +278,10 @@ def validate():
             page.wait_for_function('current && !entry.busy')
             assert page.locator('#play').inner_text() == 'Pause'
             page.click('#tab-results')
-            for selector in ('#work-results', '#admission-status', '#service-targets'):
+            for selector in ('#work-results', '#work-results #unseated-guests', '#service-targets'):
                 assert page.locator(selector).is_visible()
             assert page.locator('#service-targets th').all_text_contents() == [
                 'Channel', 'Completed tickets', 'Average ready time (min)', 'Longest ready time (min)', 'Open tickets']
-            assert page.locator('#guest-walkouts').inner_text() == 'Not tracked'
             page.click('#tab-stations')
             changes, seen, previous = [], set(), None
             recovered = False
@@ -355,7 +354,8 @@ def validate():
                     page.fill('#menu-search', 'tandoori chicken')
                     assert page.locator('.recipe-entry:visible').count() > 0
                 if label == 'Traffic':
-                    assert '2025-12-01' in page.locator('#seasonal-baseline').inner_text()
+                    assert page.locator('#weekly-demand').is_hidden()
+                    assert page.get_by_text('Order Sources', exact=True).count() == 0
                 page.set_viewport_size({'width': 390, 'height': 844})
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), label
                 page.set_viewport_size({'width': 1440, 'height': 1100})
@@ -364,9 +364,7 @@ def validate():
             assert page.evaluate('current.kitchen.capacity.thresholds.pause_pct === (current.calibration?.policy.pause_pct ?? 100)')
             assert page.evaluate('!current.calibration || current.kitchen.capacity.thresholds.overload_pct === current.calibration.policy.overload_pct')
             page.get_by_role('navigation', name='Pages').get_by_role('link', name='Kitchen', exact=True).click()
-            assert page.locator('#calibration-evidence').inner_text().strip()
-            if page.evaluate('!!entry?.snapshot?.calibration || !!entry?.calibration'):
-                assert 'Guests left before seating' in page.locator('#calibration-evidence').inner_text()
+            assert page.get_by_role('heading', name='Operating Policy Comparison', exact=True).count() == 0
             page.screenshot(path=str(DIAGNOSTIC_IMAGES/'calibration-1440.png'))
             page.set_viewport_size({'width': 390, 'height': 1000})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -493,7 +491,8 @@ def validate():
             assert page.locator('#tab-activity').get_attribute('aria-selected') == 'true'
             page.locator('#tab-results').click()
             assert page.locator('#service-target-rows').is_visible()
-            assert page.locator('#direct-pickup-state').is_visible()
+            assert page.locator('#work-results #unseated-guests').inner_text() == str(
+                page.evaluate('current.kitchen.service_admission.unseated_guests'))
             assert page.locator('#result-completed').inner_text() == str(page.evaluate('current.kitchen.completed_tickets'))
             page.set_viewport_size({'width': 1440, 'height': 1100})
             assert page.locator('#scenario option:checked').text_content() == 'Planned weekly demand'

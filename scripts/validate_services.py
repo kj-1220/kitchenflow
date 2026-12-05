@@ -41,7 +41,7 @@ def run_case(case):
             break
     demand = model.online_demand
     assert demand['attempted'] == demand['accepted'] + demand['unavailable']
-    assert demand['unavailable'] == sum(demand[cause] for cause in ('schedule_declined', 'provider_unavailable', 'closed'))
+    assert demand['unavailable'] == sum(demand[cause] for cause in ('schedule_declined', 'provider_unavailable'))
     assert model.guest_arrivals == model.guests_seated_total + model.unseated
     assert model.complete, case
     durations = sorted(model.completed_durations)

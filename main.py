@@ -211,7 +211,7 @@ def receiver_demo(session_id):
 @app.get('/simulation', include_in_schema=False)
 @app.get('/')
 def home():
-    return FileResponse(HERE/'app'/'index.html')
+    return FileResponse(HERE/'app'/'index.html', headers={'Cache-Control': 'no-cache'})
 
 
 @app.get('/restaurant-assumptions.pdf')

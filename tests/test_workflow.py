@@ -6,7 +6,7 @@ import httpx
 from fastapi.testclient import TestClient
 
 from main import DemoConfig, app
-from workflow import Demo, INDIAN_PACKING_MINUTES, MENUS, make_plan
+from workflow import Demo, MENUS, PACKING_HANDOFF_MINUTES, make_plan
 from toast_data import CURRY_TIKKA, forecast as toast_forecast
 
 
@@ -88,7 +88,7 @@ class CapacityTests(unittest.TestCase):
                          ['Vegetarian fryer', 'Non-vegetarian fryer'])
         packing = delivery['finish_task']
         self.assertEqual(packing['station'], 'Packing')
-        self.assertEqual(packing['elapsed'], INDIAN_PACKING_MINUTES)
+        self.assertEqual(packing['elapsed'], PACKING_HANDOFF_MINUTES)
         while (ticket['ready'] is None or delivery['ready'] is None) and model.minute < 19*60:
             model._minute()
             active = sum(t.get('positions', 1) for t in model.tasks
@@ -129,9 +129,9 @@ class CapacityTests(unittest.TestCase):
         burger_tasks = burger['dishes'][0]['tasks']
         salad_tasks = salad['dishes'][0]['tasks']
         self.assertGreater(sum(t['elapsed'] for t in burger_tasks), sum(t['elapsed'] for t in salad_tasks))
-        self.assertEqual({t['station'] for t in burger_tasks}, {'Grill', 'Fry', 'Expo'})
+        self.assertEqual({t['station'] for t in burger_tasks}, {'Grill', 'Expo'})
         self.assertEqual({t['station'] for t in salad_tasks}, {'Cold', 'Expo'})
-        self.assertEqual(len(burger_tasks[-1]['dependencies']), 2)
+        self.assertEqual(burger_tasks[-1]['dependencies'], [burger_tasks[0]['id']])
 
     def test_equipment_capacity_and_component_counts_remain_valid(self):
         model = demo()

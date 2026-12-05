@@ -2,8 +2,8 @@
 import unittest
 from collections import Counter
 from main import DemoConfig
-from workflow import Demo, make_plan
-from american import CATALOG, WEEKLY_TARGETS
+from workflow import Demo, PACKING_HANDOFF_MINUTES, make_plan
+from american import CATALOG, FRIES, FRIES_BATCH, WEEKLY_TARGETS
 
 
 class AmericanTests(unittest.TestCase):
@@ -92,6 +92,81 @@ class AmericanTests(unittest.TestCase):
             cook, finish = t['dishes'][0]['tasks'][:2]
             self.assertGreater(finish['finished_at'], cook['finished_at'])
         self.assertEqual(m.stock['Sauce portions'], 120-7)
+
+    def test_burgers_and_fries_share_one_fryer_batch(self):
+        model = self.empty()
+        names = ('Fries', 'Loaded fries', 'Burger & fries')
+        indices = [next(i for i, recipe in enumerate(CATALOG) if recipe['name'] == name) for name in names]
+        tickets = [model.add_ticket('Pickup', 1, menu_choices=[i]) for i in indices]
+        assemblies = [ticket['dishes'][0]['tasks'][-1] for ticket in tickets]
+        burger_grill = tickets[-1]['dishes'][0]['tasks'][0]
+        for _ in range(12):
+            model.minute += 1
+            model._produce()
+            if all(expo['status'] == 'done' for expo in assemblies):
+                break
+
+        batch, = (task for task in model.tasks if task['station'] == 'Fry')
+        self.assertEqual(batch['component'], FRIES)
+        self.assertEqual(batch['batch_yield'], FRIES_BATCH['yield'])
+        self.assertEqual(batch['initial_hands'], FRIES_BATCH['hands'])
+        self.assertEqual(model.stock[FRIES], FRIES_BATCH['yield'] - len(tickets))
+        self.assertTrue(all(expo['ingredients_reserved'] for expo in assemblies))
+        self.assertGreater(assemblies[-1]['started_at'], burger_grill['finished_at'])
+        self.assertEqual(batch['finished_at'] - batch['started_at'] + 1, FRIES_BATCH['elapsed'])
+
+        expires_at = batch['finished_at'] + FRIES_BATCH['hold_minutes']
+        while model.minute < expires_at:
+            self.assertGreater(model.stock[FRIES], 0)
+            model.minute += 1
+            model._produce()
+        self.assertEqual(model.stock[FRIES], 0)
+        model.specs['Fry']['slots'] = 1
+        blocker = model.new_task('Fry', 3, 0)
+        model.minute += 1
+        model._produce()
+        late = model.add_ticket('Pickup', 1, menu_choices=[indices[0]])
+        model.minute += 1
+        model._produce()
+        self.assertEqual(blocker['status'], 'active')
+        self.assertEqual(late['dishes'][0]['tasks'][-1]['status'], 'waiting')
+        self.assertTrue(any(task['component'] == FRIES and task['status'] == 'waiting' for task in model.tasks))
+        for _ in range(15):
+            model.minute += 1
+            model._produce()
+        self.assertIsNotNone(late['ready'])
+
+    def test_final_packing_uses_one_bench_and_twenty_seconds_per_ticket(self):
+        model = self.empty()
+        pickup = model.add_ticket('Pickup', 1, menu_choices=[3])
+        delivery = model.add_ticket('Delivery', 3, menu_choices=[3] * 3)
+        for ticket in (pickup, delivery):
+            finish = ticket['finish_task']
+            self.assertEqual(finish['initial_hands'], PACKING_HANDOFF_MINUTES)
+            self.assertCountEqual(finish['dependencies'], [d['tasks'][-1]['id'] for d in ticket['dishes']])
+
+        model.specs['Packing']['slots'] = 1
+        ready = [model.new_task('Packing', PACKING_HANDOFF_MINUTES, PACKING_HANDOFF_MINUTES)
+                 for _ in range(4)]
+        model.minute += 1
+        model._produce()
+        self.assertEqual([task['status'] for task in ready], ['done', 'done', 'done', 'waiting'])
+        self.assertAlmostEqual(sum(worker['minutes_used'] for worker in model.worker_activity
+                                   if worker['role'].startswith('Packer')), 1.0)
+
+    def test_afternoon_prep_builds_vegetable_and_sauce_stock_before_orders(self):
+        model = Demo(DemoConfig(cuisine='American', service_date='2026-12-10').model_dump(mode='json'))
+        model.minute = 15 * 60
+        model.stock.update({'Vegetables': 0, 'Sauce portions': 0})
+        for _ in range(60):
+            model._produce()
+            self.assertLessEqual(sum(task['station'] == 'Prep' and task['status'] == 'active'
+                                     for task in model.tasks), 1)
+            model.minute += 1
+        self.assertEqual(model.stock['Vegetables'], 80)
+        self.assertEqual(model.stock['Sauce portions'], 120)
+        self.assertEqual(model.prep_batches, {'Vegetables': 2, 'Sauce portions': 2})
+        self.assertFalse(model.tickets)
 
     def test_missed_target_does_not_lock_recovered_resources(self):
         m = self.empty()

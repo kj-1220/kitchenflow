@@ -541,42 +541,6 @@ progress {
 .delivery-app small {
   color: var(--muted);
 }
-.admission-summary {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 32px;
-}
-.admission-summary h3 {
-  margin: 0 0 16px;
-  font-size: 14px;
-}
-.admission-summary h3 span {
-  display: inline-block;
-  margin-left: 8px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 400;
-}
-.admission-metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin: 0;
-}
-.admission-metrics dt {
-  color: var(--muted);
-  font-size: 13px;
-}
-.admission-metrics dd {
-  margin: 6px 0 0;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-.guest-outcomes dd {
-  font-size: 24px;
-  font-variant-numeric: tabular-nums;
-}
 .completion-outcomes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -602,12 +566,6 @@ progress {
   }
 }
 
-@media (max-width: 700px) {
-  .admission-summary {
-    grid-template-columns: 1fr;
-    gap: 24px;
-  }
-}
 .capacity-card h2 {
   font-size: 13px;
   color: var(--muted);
