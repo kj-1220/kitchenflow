@@ -182,7 +182,13 @@ def validate():
             assert randomness.evaluate('!playing && current === null && !entry.snapshot')
             randomness.click('#run')
             randomness.wait_for_function('playing && current?.step > 0')
+            randomness.set_viewport_size({'width': 390, 'height': 640})
             randomness.get_by_role('link', name='KitchenFlow home').click()
+            assert randomness.evaluate("""() => {
+                const field = document.querySelector('#time-range');
+                const rect = field.getBoundingClientRect();
+                return document.activeElement === field && rect.top >= 0 && rect.bottom <= innerHeight;
+            }""")
             assert randomness.evaluate('!playing && !current && !entry.snapshot')
             assert randomness.locator('#setup').is_visible()
             assert randomness.locator('#run').is_enabled()

@@ -31,7 +31,7 @@ page = '''<!doctype html>
 @media(max-width:640px){main{padding:20px 16px}header{gap:14px}nav{gap:16px}.intro{margin-top:32px}summary{font-size:17px}th,td{padding:10px 12px}h2{font-size:22px}}
 @media print{body{background:white}main{max-width:none;padding:0}header nav,.tools,.jump,footer{display:none}details{break-inside:auto}summary{break-after:avoid}.table-scroll{overflow:visible}a{color:inherit}}
 </style></head><body><main>
-<header><a class="wordmark" href="/" aria-label="KitchenFlow home">KitchenFlow</a><nav aria-label="Main navigation"><a href="/simulation">Kitchen Monitor</a><a href="/menu">Menu</a><a href="/kitchen">Kitchen</a><a href="/traffic">Traffic</a></nav></header>
+<header><a class="wordmark" href="/#run-setup" aria-label="KitchenFlow home">KitchenFlow</a><nav aria-label="Main navigation"><a href="/simulation">Kitchen Monitor</a><a href="/menu">Menu</a><a href="/kitchen">Kitchen</a><a href="/traffic">Traffic</a></nav></header>
 <div class="intro"><h1>KitchenFlow guide</h1></div>
 <article><div class="tools"><button type="button" id="expand-all">Expand all topics</button><button type="button" id="print-guide">Print guide</button></div>
 <details class="jump"><summary>Find a topic</summary><div class="jump-links">TOC</div></details>

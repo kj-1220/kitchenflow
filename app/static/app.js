@@ -1116,7 +1116,8 @@ document.addEventListener("click", (event) => {
   event.preventDefault();
   if (link.hasAttribute("data-home") && entry) {
     if (page !== "simulation") navigate(viewURL("simulation"));
-    if (entry.snapshot || entry.busy) returnToRunMenu();
+    returnToRunMenu();
+    return;
   } else {
     navigate(link.pathname + link.search);
   }
@@ -1317,10 +1318,12 @@ function returnToRunMenu() {
   pause();
   entry.openingPlayback?.cancel().catch(() => {});
   entry.playback?.cancel().catch(() => {});
-  // A request from the interrupted service can finish after setup reopens.
-  const {key, cuisine, date, scenario, timeRange, plan} = entry;
-  entry = {key, cuisine, date, scenario, timeRange, plan, snapshot: null, busy: false};
-  runs.set(key, entry);
+  if (entry.snapshot || entry.busy) {
+    // A request from the interrupted service can finish after setup reopens.
+    const {key, cuisine, date, scenario, timeRange, plan} = entry;
+    entry = {key, cuisine, date, scenario, timeRange, plan, snapshot: null, busy: false};
+    runs.set(key, entry);
+  }
   resetMonitor();
   renderPreset();
   status();
@@ -1367,6 +1370,7 @@ async function initialize() {
     profiles = config.profiles;
     streamPlayback = config.stream_playback;
     await showRoute();
+    if (location.hash === "#run-setup" && page === "simulation" && entry && !entry.snapshot && !entry.busy) returnToRunMenu();
   } catch (error) {
     $("load-error").textContent = error.message;
     $("load-error").hidden = false;
