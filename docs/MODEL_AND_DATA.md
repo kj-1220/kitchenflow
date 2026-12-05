@@ -6,7 +6,7 @@ Both restaurants stop seating 30 minutes before closing and stop accepting new o
 
 KitchenFlow helps explain one operational decision: when shared kitchen workload warrants changing online intake, and when it is safe to reopen. The Indian profile is the primary case, using real restaurant constraints and historical Toast demand with documented production estimates. American is an optional what-if case for online-heavy demand; its fixed kitchen configuration and demand are estimates, with refused demand and timing misses retained in the results.
 
-In **Kitchen Monitor**, select a restaurant, date and time range, then press **Start Service**. Service starts without running calibration. Every date uses schedule-based admission. Each incoming basket is checked against accepted kitchen commitments and the user-specified limits. Saved comparisons provide evidence without changing this behavior.
+In **Monitor**, select a restaurant, date and time range, then press **Start Service**. Service starts without running calibration. Every date uses schedule-based admission. Each incoming basket is checked against accepted kitchen commitments and the user-specified limits. Saved comparisons provide evidence without changing this behavior.
 
 | Range | Hours shown |
 | --- | --- |
@@ -14,15 +14,15 @@ In **Kitchen Monitor**, select a restaurant, date and time range, then press **S
 | Afternoon | 2–5 PM; pauses at 5 PM |
 | Dinner | 5 PM to closing |
 
-Indian defaults to Dinner and American defaults to All Day. Earlier kitchen work carries into a later start, and the workload chart shows the history from opening. Accepted orders finish after closing. After Afternoon pauses, **Play** continues into dinner.
+Choose a profile on your first visit. The browser remembers the profile, date, time range and traffic scenario. Changing profiles starts with Dinner for Indian or All Day for American. Earlier kitchen work carries into a later start, and the workload chart shows the history from opening. Accepted orders finish after closing. After Afternoon pauses, **Play** continues into dinner.
 
 **Start Service** draws fresh arrivals and dishes on every new run, including after a page reload. **Replay** preserves the selected run’s random input.
 
-**Next 5 min** advances one check. **Speed** changes playback pace. **Settings** pauses and opens setup. **Replay** restarts the same service, paused, including after completion. When service ends, **Return to Run Menu** returns to the original setup form without reloading the page or restarting the app; **Replay Service** restarts the completed run paused. Visiting Menu, Kitchen or Traffic pauses playback and preserves the run in the tab.
+Playback runs at the Fast pace. **Pause** holds the displayed service time. **Return to Settings** ends the current run and opens setup with the selected options. **Replay** restarts the same service, paused. After completion, **Return to Run Menu** opens setup and **Replay Service** restarts the completed run paused. Visiting Menu, Kitchen or Traffic pauses playback and preserves the run in the tab.
 
 ## Understand the monitor
 
-The Kitchen Monitor tracks the work entering the kitchen, the food still being prepared, and the cooks and equipment available to finish it. The agent uses that information to adjust online ordering as the kitchen gets busy and recovers.
+The Monitor tracks the work entering the kitchen, the food still being prepared, and the cooks and equipment available to finish it. The agent uses that information to adjust online ordering as the kitchen gets busy and recovers.
 
 Every five minutes, it checks which station or staff role is limiting production and whether unfinished work is building up. It also estimates completion times using the dishes ordered, their preparation steps, and the work already in progress.
 
@@ -48,11 +48,11 @@ Every incoming order is checked individually, including in Busy Mode. A large or
 
 ## Understand kitchen timing
 
-Cooks share finite hands-on time. Indian pan work shares chef attention throughout the cooking step, so several pans can progress together; the attention estimate is documented in the technical reference. Equipment stays occupied while food cooks or waits for required attention. Prepared ingredients come from finite batches; replenishment also takes staff and equipment. Ingredients are consumed at the step that needs them: raw tikka can cook while curry base replenishes, and rice is required for packing or handoff rather than before raw cooking starts. A stockout blocks the dependent step, not every station working on that meal. Tickets finish after every dish and packing or handoff are complete. Displayed completion estimates include accepted tickets and seated parties still ordering, using the same production forecast as admission.
+Cooks share finite hands-on time. Indian pan work shares chef attention throughout the cooking step, so several pans can progress together. The technical reference gives the attention estimate. Equipment stays occupied while food cooks or waits for required attention. Prepared ingredients come from finite batches. Replenishment also takes staff and equipment. Chicken Tikka Masala, Butter Chicken and Chicken Makhani draw from one cooked tikka stock and finish to order in their own sauces. Batches use the same tandoor and chef as other orders. Plating takes 36 seconds per dish that needs it and can start while naan cooks. Indian pickup and delivery packing takes 20 seconds per ticket once the food and sides are ready. Included rice is charged once at handoff. Tickets finish after every dish and all handoff work. Displayed completion estimates include accepted tickets and seated parties still ordering, using the same production forecast as admission.
 
 Combo curry and bread have separate preparation paths. Assorted tandoor platter portions can occupy separate skewer positions concurrently. They still compete for the same chef and finite equipment, and packing waits for all components. Menu times follow the longest dependent cooking path; queueing, shared-worker contention and handoff add time to actual tickets.
 
-Indian bread and meat use separate wall and skewer space in one tandoor and share one chef. Bread capacity and cooking times come from the restaurant document; skewer loading and concurrent bread/meat use remain documented scenarios. Opening bulk preparation finishes before service using the same finite pots and cooks. Active cooking gets attention first; waiting work accounts for recipe duration and arrival time so long raw cooking can begin before quick sides. The scheduled helper handles preparation when available so it does not unnecessarily occupy a station chef.
+Indian bread and meat use separate wall and skewer space in one tandoor and share one chef. Waiting naan can share handling and bake together, up to 12 in the oven. The time charged per load is a model estimate. Opening bulk preparation uses the same pots, tandoor and cooks before service. Active cooking gets attention first. Waiting work accounts for recipe duration and arrival time so long raw cooking can begin before quick sides. The scheduled helper handles preparation when available so it does not unnecessarily occupy a station chef.
 
 American wings of the same kind can share a basket before cooking starts, within its finite load limit. They keep separate finishing and handoff tasks. Dedicated finishing and packing coverage is scheduled in advance; it does not grow automatically with orders.
 
@@ -174,7 +174,7 @@ Historical accepted orders do not measure refused or abandoned demand. Payment r
 
 **Operating policy comparison** in Kitchen shows how policies performed on orders accepted, refusals, 90th-percentile ready time and closing overrun. Start Service reads saved results without running trials.
 
-Incoming orders are accepted only when the scheduler forecasts that they can finish within their limits without making accepted commitments late. If a commitment is already late, new work must not delay it further. A rejected large basket does not automatically close all apps: smaller menu orders are checked for remaining capacity. Refusals show whether the cause was scheduling, an unavailable app, or closed intake. Offline comparisons use identical offered demand under the new admission checks and the previous pressure rule, and report dining-room losses as well as online outcomes. This does not establish mathematical optimality.
+The controller checks each order against the production schedule and accepted work. If the current task order cannot fit a proposed Indian order, the controller tests two other ways to prioritize kitchen tasks. It applies the first one that fits the new order and protects accepted commitments. At intake cutoff it checks for a task order that clears the remaining tickets sooner. A rejected basket does not automatically pause delivery apps. The controller probes menu routes for remaining capacity, then checks each actual order. Service Complete shows accepted and refused orders alongside dine-in guest outcomes.
 
 Busy Mode still responds to sustained resource pressure. Paused now means no tested menu route fits the current schedule; reopening is requested when a route fits again. Each actual basket is still checked, and each app must acknowledge its status update.
 

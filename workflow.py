@@ -1,9 +1,9 @@
 """Kitchen capacity scheduler and local app control; no live provider integration."""
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, defaultdict
 import american
-from copy import deepcopy
+from copy import copy, deepcopy
 from datetime import date
 from functools import lru_cache
 import math
@@ -12,12 +12,28 @@ import random
 from kitchenflow import sample_poisson
 from operating_policy import baseline_policy
 from restaurant import INDIAN, PROFILES, service_defaults
-from toast_data import DATA, CATALOG, BY_NAME, BATCH_SPECS, forecast as toast_forecast, origin_for
+from toast_data import DATA, CATALOG, BY_NAME, BATCH_SPECS, CURRY_TIKKA, forecast as toast_forecast, origin_for
 
 STEP_MINUTES = 5
 PLATFORM_NAMES = ('DoorDash', 'Uber Eats', 'Grubhub')
 CAPACITY_WINDOW = 15  # rolling resource budget; not a user-entered wait-time policy
 PERSISTENCE_CHECKS = 2
+INDIAN_PLATING_MINUTES_PER_DISH = .6  # Earlier app estimate in the restaurant worksheet.
+INDIAN_PACKING_MINUTES = 20 / 60
+NAAN_STAGES = frozenset(('Naan bench', 'Tandoor wall', 'Bread finish'))
+INDIAN_STEAMER_BASKETS = 7  # Pradeep tabletop reference, one modeled serving per basket.
+INDIAN_FRYER_BASKET_OZ = 24  # Pitco SELV14 comparison: 1.5 lb in one basket.
+INDIAN_FRIED_SERVING_OZ = 8  # Conservative serving-mass estimate for the comparison load.
+
+
+def indian_appetizer_load(recipe, station):
+    if station == 'Momo steamer':
+        limit = INDIAN_STEAMER_BASKETS
+    elif station in ('Vegetarian fryer', 'Non-vegetarian fryer') and recipe['family'] in ('Fried appetizers', 'Momo'):
+        limit = INDIAN_FRYER_BASKET_OZ // INDIAN_FRIED_SERVING_OZ
+    else:
+        return None
+    return station, recipe['name'], limit
 
 # Each operation: station, elapsed equipment minutes, hands-on cook minutes.
 # American catalog and complete Toast-derived Indian catalog share the scheduler.
@@ -123,12 +139,15 @@ class Demo:
         self.indian = config['cuisine'] == INDIAN
         self.policy = (self.calibration or {}).get('policy', baseline_policy(config['cuisine']))
         self.fast = config.get('_fast', False)
+        self.dispatch_rule = config.get('_dispatch_rule', 'current')
         self.schedule_admission = config.get('intervention') == 'auto' and not config.get('_legacy_admission', False)
+        self.search_dispatch = self.indian and self.schedule_admission and config.get('_search_dispatch', True)
         self.last_admission = None
         self.admission_refusals = Counter()
         self.weekday = date.fromisoformat(config['service_date']).weekday()
         self.profile = PROFILES[config['cuisine']]
         self.plan = make_plan(**{key: config[key] for key in ('cuisine', 'seats', 'service_date', 'daily_covers', 'pickup_orders', 'delivery_orders')})
+        self.has_forecast_demand = any(self.plan.get(key, 0) for key in ('diners', 'pickup', 'delivery', 'unknown'))
         self.start_hour = self.plan['service_window']['playback_start_hour']
         if config.get('time_range') in ('all_day', 'afternoon'):
             self.start_hour = self.profile['open_hour']
@@ -144,8 +163,14 @@ class Demo:
         self.offered_menu_counts = Counter()
         self.origin_rng = random.Random(config['seed'] + 3)
         self.specs = station_specs(config['cuisine'])
+        self.batch_specs = american.BATCHES
         if self.indian:
             self.specs['Tandoor']['slots'] = config.get('_tandoor_skewers', 8)
+            self.batch_specs = dict(BATCH_SPECS)
+            tikka = BATCH_SPECS[CURRY_TIKKA]
+            portions = min(tikka['yield'], self.specs['Tandoor']['slots'])
+            self.batch_specs[CURRY_TIKKA] = dict(tikka, positions=portions, hands=tikka['hands']*portions/tikka['yield'])
+            self.batch_specs[CURRY_TIKKA]['yield'] = portions
         self.minute = self.profile['open_hour']*60
         self.step_number = 0
         self.complete = False
@@ -181,6 +206,7 @@ class Demo:
         self.online_demand = Counter()
         self.demand_rng = random.Random(config["seed"] + 1)
         self.served_tickets = 0
+        self.last_ticket_ready = None
         self.recovery_counts = Counter()
         self.completed_before_limit = Counter()
         self.completed_durations = []
@@ -213,25 +239,31 @@ class Demo:
         if self.indian:
             # Forecast inventory, not a fresh long-cook pot for each customer.
             total_weight = sum(r['quantity'] for r in CATALOG)
-            for component, spec in BATCH_SPECS.items():
+            for component, spec in self.batch_specs.items():
                 share = sum(r['quantity']*r['portions'] for r in CATALOG if component in r['components'])/total_weight
                 expected = (self.plan['diners'] + online*4.56)*share
                 self.pars[component] = max(spec['yield'], math.ceil(expected/spec['yield'])*spec['yield'])
+                if component == CURRY_TIKKA:
+                    self.pars[component] = spec['yield']
+                    self.tikka_share = share
                 self.stock[component] = 0
+            if not self.has_forecast_demand:
+                self.pars = dict.fromkeys(self.pars, 0)
+                self.stock = dict(self.pars)
         self.prep_batches = Counter()
         self.preopening_batches = {}
         self.preparing = False
         self.preparation_minutes = 0
-        if self.indian:
+        if self.indian and self.has_forecast_demand:
             # Schedule the finite opening pars with the same pots and cooks.
             # Work backwards from opening rather than cutting bulk prep off at
             # an arbitrary four hours and making the first guest wait for it.
             budget = sum(math.ceil(self.pars[c]/spec['yield']) *
                          (math.ceil(max(spec['elapsed'])) + math.ceil(spec['hands']) + 2)
-                         for c, spec in BATCH_SPECS.items())
+                         for c, spec in self.batch_specs.items())
             self.minute = self.profile['open_hour']*60 - budget
             self.preparing = True
-            while any(self.stock[c] < self.pars[c] for c in BATCH_SPECS):
+            while any(self.stock[c] < self.pars[c] for c in self.batch_specs):
                 self.minute += 1
                 self.preparation_minutes += 1
                 self._produce()
@@ -333,15 +365,15 @@ class Demo:
                 'delivery_minutes': None, 'prep_minutes': None, 'extra_minutes': 0,
                 'ready_at': None}
 
-    def estimate_open_tickets(self):
+    def estimate_open_tickets(self, rows=None):
         """Project accepted work through the existing scheduler with no future arrivals."""
         pending = [t for t in self.tickets if t['ready'] is None and t['channel'] != 'Dine-in']
         if not pending or self.fast:
             return
-        rows, _ = self.admission_projection(horizon=1440)
-        estimates = {key: row['ready'] for key, row in rows.items()}
+        if rows is None or any(rows[ticket['id']]['ready'] is None for ticket in pending):
+            rows, _ = self.admission_projection(horizon=1440)
         for ticket in pending:
-            ready = estimates[ticket['id']]
+            ready = rows[ticket['id']]['ready']
             estimate = {'ready_at': clock(ready) if ready is not None else None,
                         'prep_minutes': ready-ticket['created'] if ready is not None else None,
                         'delivery_window': None, 'delivery_minutes': None,
@@ -436,20 +468,46 @@ class Demo:
             included_breads = sum(BY_NAME.get(name, {}).get('family') == 'Combinations' for name, _, _ in recipes)
             recipes += [SIDES[INDIAN]]*max(0, size-included_breads)
         finished = []
+        plating_dependencies = []
+        dishes_to_plate = 0
         rice = Counter()
         for name, operations, components in recipes:
             dish = {'id': self.uid(), 'ticket_id': ticket['id'], 'name': name, 'components': components,
                     'reserved': True, 'done': False, 'tasks': []}
             ticket['dishes'].append(dish)
             self.dishes.append(dish)
-            graph = BY_NAME[name]['step_dependencies']
+            recipe = BY_NAME[name]
+            is_naan = recipe['family'] == 'Combinations' or 'naan' in name.lower()
+            graph = recipe['step_dependencies']
             for index, (station, elapsed, hands) in enumerate(operations):
                 dependencies = [dish['tasks'][i]['id'] for i in graph[index]]
                 task = self.new_task(station, elapsed, hands, ticket['id'], dish['id'], dependencies)
+                if is_naan and station in ('Naan bench', 'Bread finish'):
+                    task['naan_batch'] = True
+                if load := indian_appetizer_load(recipe, station):
+                    task['indian_load'] = load
                 dish['tasks'].append(task)
+
+            already_handled = False
+            if dine_in:
+                plate_tasks = dish['tasks']
+                if recipe['family'] == 'Combinations':
+                    plate_tasks = [task for task in plate_tasks if task['station'] not in NAAN_STAGES]
+                already_handled = (
+                    all(task['station'] == 'Expo' for task in plate_tasks)
+                    or (recipe['family'] == 'Breads' and plate_tasks[-1]['station'] == 'Bread finish')
+                )
+                if plate_tasks and not already_handled:
+                    dishes_to_plate += 1
+                    plating_dependencies.extend(task['id'] for task in plate_tasks)
             for component in components:
                 if component == 'Rice':
-                    rice[component] += 1
+                    if dine_in and already_handled:
+                        consumer = dish['tasks'][-1]
+                        ingredients = consumer.setdefault('ingredients', Counter())
+                        ingredients[component] += 1
+                    else:
+                        rice[component] += 1
                     continue
                 # Prepared sauce/protein is needed at finishing, not while raw
                 # tikka cooks or the independent bread component is being made.
@@ -457,14 +515,26 @@ class Demo:
                 ingredients = consumer.setdefault('ingredients', Counter())
                 ingredients[component] += 1
             finished.extend(t['id'] for t in dish['tasks'])
-        station, duration = ('Expo', 5) if dine_in else ('Packing', self.rng.uniform(2, 5))
-        ticket['finish_task'] = self.new_task(station, duration, duration, ticket['id'], dependencies=finished)
+        if dine_in:
+            if not dishes_to_plate:
+                return
+            station = 'Expo'
+            duration = INDIAN_PLATING_MINUTES_PER_DISH*dishes_to_plate
+            dependencies = plating_dependencies
+        else:
+            station = 'Packing'
+            duration = INDIAN_PACKING_MINUTES if ticket['channel'] in ('Pickup', 'Delivery') else self.rng.uniform(2, 5)
+            dependencies = finished
+        ticket['finish_task'] = self.new_task(station, duration, duration, ticket['id'], dependencies=dependencies)
         ticket['finish_task']['ingredients'] = rice
 
     def unreserved_ingredients(self):
         if self.indian:
-            return sum((Counter(t.get('ingredients', {})) for t in self.tasks
-                        if not t.get('ingredients_reserved')), Counter())
+            needed = Counter()
+            for task in self.tasks:
+                if not task.get('ingredients_reserved') and (ingredients := task.get('ingredients')):
+                    needed.update(ingredients)
+            return needed
         return Counter(c for d in self.dishes if not d['reserved'] for c in d['components'])
 
     def set_service_limit(self, ticket):
@@ -529,7 +599,7 @@ class Demo:
                 self.note('SERVICE', 'Cancel / comp needed',
                           f"Ticket #{ticket['id']} exceeded its {ticket['service_limit_minutes']}-minute limit. Accepted work remains in production; no cancellation or comp has been issued.")
 
-    def admission_projection(self, incoming=None, horizon=90):
+    def admission_projection(self, incoming=None, horizon=90, dispatch_rule=None, *, protect=None):
         """Forecast accepted work plus an optional concrete basket; no future arrivals.
 
         Copies never change live RNGs, inventory, tasks, clocks or platform state.
@@ -543,15 +613,24 @@ class Demo:
         state['tasks'] = [t for t in self.tasks if t['status'] != 'done' or t['id'] in dependencies]
         state['tickets'] = [t for t in self.tickets if t['ready'] is None]
         state['dishes'] = [d for d in self.dishes if not d['done']]
-        for field in ('events', 'timeline', 'control_history', 'pending', 'pending_controls'):
+        for field in ('events', 'timeline', 'control_history', 'pending', 'pending_controls',
+                      'worker_activity', 'completed_durations'):
             state[field] = []
+        state['current'] = {}
+        state['channel_durations'] = {channel: [] for channel in self.channel_durations}
         state['calibration'] = None
         state['config'] = {k: v for k, v in self.config.items() if k != '_calibration'}
         projection = object.__new__(type(self))
-        projection.__dict__ = deepcopy(state, {id(self): projection})
+        # Production only reads these inputs. Each forecast has its own work and RNGs.
+        memo = {id(state[field]): state[field] for field in ('plan', 'profile', 'specs', 'batch_specs', 'pars', 'policy')}
+        memo.update((id(value), copy(value)) for value in state.values() if isinstance(value, random.Random))
+        memo[id(self)] = projection
+        projection.__dict__ = deepcopy(state, memo)
         projection.fast = True
         projection._admission_projection = True
         projection.external_platform_control = False
+        if dispatch_rule is not None:
+            projection.dispatch_rule = dispatch_rule
         candidate = deepcopy(incoming) if incoming else None
         scheduled = candidate.pop('ordered_at', None) if candidate else None
         table_id = candidate.pop('table_id', None) if candidate else None
@@ -567,6 +646,21 @@ class Demo:
         added = projection.add_ticket(**candidate) if candidate and scheduled is None else None
         targets = {t['id']: t for t in projection.tickets if t['ready'] is None}
         seated = [p for p in projection.parties if p['ticket_id'] is None]
+        limits = defaultdict(list)
+
+        def watch(ticket, key):
+            if key in protect:
+                original = protect[key]
+                if original['ready'] is None:
+                    return
+                deadline = max(original['ready'], original['deadline'])
+            else:
+                deadline = self.admission_deadline(ticket)
+            limits[max(deadline, projection.minute + 1)].append((ticket, deadline))
+
+        if protect is not None:
+            for ticket in targets.values():
+                watch(ticket, ticket['id'])
         # This is a production guard from the user's hour-and-a-half requirement,
         # not a new pickup cancellation rule. Forecasts beyond it cannot admit.
         end = projection.minute + horizon
@@ -586,58 +680,126 @@ class Demo:
                         projection.rng = saved_rng
                     targets[t['id']] = t
                     t['admission_commitment'] = ('party', party['id'])
+                    if protect is not None:
+                        watch(t, t['admission_commitment'])
                     seated.remove(party)
             projection._produce()
+            if limits and any(t['ready'] is None or t['ready'] > limit
+                              for t, limit in limits.pop(projection.minute, ())):
+                return None, None
         rows = {}
         for t in targets.values():
             key = t.get('admission_commitment', t['id'])
-            rows[key] = dict(ready=t['ready'],
-                             deadline=min(t.get('service_limit_at', t['created']+89), t['created']+89))
+            rows[key] = dict(ready=t['ready'], deadline=self.admission_deadline(t))
         return rows, ('party', -1) if candidate_party else added['id'] if added else None
 
-    def assess_admission(self, incoming, baseline=None):
-        if baseline is None:
-            baseline, _ = self.admission_projection()
-        projected, candidate_id = self.admission_projection(incoming)
+    @staticmethod
+    def admission_deadline(ticket):
+        return min(ticket.get('service_limit_at', ticket['created'] + 89), ticket['created'] + 89)
+
+    @staticmethod
+    def _compare_admission(baseline, projected, candidate_id):
         candidate = projected[candidate_id]
         if candidate['ready'] is None or candidate['ready'] > candidate['deadline']:
             return dict(accepted=False, reason='Incoming order would exceed its service limit',
                         ready_at=candidate['ready'], deadline=candidate['deadline'])
+        if not Demo._protects_commitments(baseline, projected):
+            return dict(accepted=False, reason='Incoming order would delay an accepted commitment past its limit',
+                        ready_at=candidate['ready'], deadline=candidate['deadline'])
+        return dict(accepted=True, reason='Incoming order and accepted commitments fit the schedule',
+                    ready_at=candidate['ready'], deadline=candidate['deadline'])
+
+    @staticmethod
+    def _protects_commitments(baseline, projected):
         for key, before in baseline.items():
             after = projected[key]
             # An already-late order is not an excuse to close unrelated stations,
             # but new work must not make its projected completion any later.
             ceiling = before['deadline'] if before['ready'] is not None and before['ready'] <= before['deadline'] else before['ready']
             if after['ready'] is None or (ceiling is not None and after['ready'] > ceiling):
-                return dict(accepted=False, reason='Incoming order would delay an accepted commitment past its limit',
-                            ready_at=candidate['ready'], deadline=candidate['deadline'])
-        return dict(accepted=True, reason='Incoming order and accepted commitments fit the schedule',
-                    ready_at=candidate['ready'], deadline=candidate['deadline'])
+                return False
+        return True
 
-    def delivery_admission_available(self):
+    def assess_admission(self, incoming, baseline=None, *, decision_only=False):
+        if baseline is None:
+            baseline, _ = self.admission_projection()
+        projected, candidate_id = self.admission_projection(incoming, protect=baseline if decision_only else None)
+        decision = (self._compare_admission(baseline, projected, candidate_id)
+                    if projected is not None else {'accepted': False})
+        if decision['accepted'] or not self.search_dispatch:
+            return decision
+        for rule in ('current', 'slack', 'ticket_slack'):
+            if rule == self.dispatch_rule:
+                continue
+            projected, candidate_id = self.admission_projection(incoming, dispatch_rule=rule, protect=baseline)
+            if projected is None:
+                continue
+            alternate = self._compare_admission(baseline, projected, candidate_id)
+            if alternate['accepted']:
+                return dict(alternate, dispatch_rule=rule)
+        return decision
+
+    def apply_dispatch(self, decision):
+        if 'dispatch_rule' in decision:
+            self.dispatch_rule = decision['dispatch_rule']
+            self.note('ADMISSION', 'Kitchen work reordered',
+                      'The order fits after changing task priority. Accepted commitments remain protected.')
+
+    def reorder_for_clearance(self):
+        """When intake ends, look for an earlier finish for the remaining tickets."""
+        baseline, _ = self.admission_projection()
+        if not baseline:
+            return
+
+        def score(schedule):
+            finishes = [row['ready'] for row in schedule.values()]
+            if any(ready is None for ready in finishes):
+                return (math.inf, math.inf)
+            return max(finishes), sum(finishes)
+
+        best_score, best_rule = score(baseline), self.dispatch_rule
+        for rule in ('current', 'slack', 'ticket_slack'):
+            if rule == self.dispatch_rule:
+                continue
+            projected, _ = self.admission_projection(dispatch_rule=rule)
+            if self._protects_commitments(baseline, projected) and score(projected) < best_score:
+                best_score, best_rule = score(projected), rule
+        if best_rule != self.dispatch_rule:
+            self.dispatch_rule = best_rule
+            self.note('ADMISSION', 'Kitchen work reordered',
+                      'An alternate task order clears accepted tickets sooner after intake closes.')
+
+    def delivery_admission_available(self, baseline=None):
         """Pause only when no distinct single-item menu route can fit.
 
         Single-item probes test whether any capacity remains; every actual basket
         still gets its own check. No future offered orders or RNG draws are used.
         """
-        baseline, _ = self.admission_projection()
+        if baseline is None:
+            baseline, _ = self.admission_projection()
         seen = set()
         for index, (name, operations, components) in enumerate(MENUS[self.config['cuisine']]):
             recipe = BY_NAME[name] if self.indian else american.BY_NAME[name]
-            signature = repr((operations, components, recipe.get('step_dependencies'), recipe.get('portions', 1), recipe.get('batches', 1), recipe.get('pieces')))
+            signature = repr((operations, components, recipe.get('step_dependencies'),
+                              recipe.get('portions', 1), recipe.get('batches', 1), recipe.get('pieces')))
+            if self.indian:
+                loads = tuple(load for station, _, _ in operations if (load := indian_appetizer_load(recipe, station)))
+                if loads:
+                    signature += repr(loads)
             if signature in seen:
                 continue
             seen.add(signature)
             incoming = dict(channel='Delivery', size=1, menu_choices=[index],
                             origin='Admission forecast', classification='menu capacity probe')
-            decision = self.assess_admission(incoming, baseline)
+            decision = self.assess_admission(incoming, baseline, decision_only=True)
             if decision['accepted']:
                 return True
         return False
 
-    def accepted_deadline_risk(self):
+    def accepted_deadline_risk(self, commitments=None):
         """Use the admission forecast and only the user's limits, including seated commitments."""
-        commitments, _ = self.admission_projection()
+        if commitments is None:
+            commitments, _ = self.admission_projection()
         return any(row['ready'] is None or row['ready'] > row['deadline'] for row in commitments.values())
 
     def _seat_parties(self):
@@ -645,6 +807,7 @@ class Demo:
             self.unseated += sum(p["size"] for p in self.waitlist)
             self.waitlist.clear()
             return
+        baseline = None
         for party in list(self.waitlist):
             available = sorted((t for t in self.tables if t['party_id'] is None and t['seats'] >= party['size']),
                                key=lambda t: t['seats'])
@@ -652,18 +815,25 @@ class Demo:
             if can_seat:
                 if 'ordering_delay' not in party:
                     party['ordering_delay'] = self.rng.randint(5, 12)
+                    baseline = None
                 ordered_at = self.minute + party['ordering_delay']
             if can_seat and self.schedule_admission:
-                can_seat = self.assess_admission(dict(channel='Dine-in', size=party['size'],
+                if baseline is None:
+                    baseline, _ = self.admission_projection()
+                decision = self.assess_admission(dict(channel='Dine-in', size=party['size'],
                     menu_choices=party.get('menu_choices'), offer=party.get('offer'),
                     ordered_at=ordered_at, table_id=available[0]['id'], arrived_at=party['arrived'],
-                    origin='In-store', classification='seating reservation'))['accepted']
+                    origin='In-store', classification='seating reservation'), baseline, decision_only=True)
+                can_seat = decision['accepted']
+                if can_seat:
+                    self.apply_dispatch(decision)
             if can_seat:
                 table = available[0]
                 table['party_id'] = party['id']
                 party.update(table_id=table['id'], ordered_at=ordered_at, ticket_id=None,
                              leave_at=None, seated_at=self.minute)
                 self.parties.append(party)
+                baseline = None
                 self.guests_seated_total += party['size']
                 self.waitlist.remove(party)
             elif self.minute-party['arrived'] > 30:
@@ -747,10 +917,30 @@ class Demo:
                             self.admission_refusals[self.last_admission['reason']] += 1
                             self.note('ADMISSION', 'Order not accepted', self.last_admission['reason'], self.last_admission)
                             continue
+                        self.apply_dispatch(self.last_admission)
                     self.online_demand['accepted'] += 1
                     self.online_demand['accepted_busy' if applied_state == 'Busy Mode' else 'accepted_normal'] += 1
                     self.add_ticket(channel, size, origin=origin, classification=classification, menu_choices=choices, offer=offer)
         self._produce()
+
+    def _share_naan_handling(self, leader, ordered_tasks, task_by_id):
+        """Group already-ready naan at the bench or finishing station."""
+        members = []
+        capacity = self.specs['Tandoor wall']['slots']
+        for task in ordered_tasks:
+            if len(members) + 1 == capacity:
+                break
+            if (task is leader or task['status'] != 'waiting' or not task.get('naan_batch')
+                    or task['station'] != leader['station']):
+                continue
+            if any(task_by_id[dep]['status'] != 'done' or task_by_id[dep]['finished_at'] == self.minute
+                   for dep in task['dependencies']):
+                continue
+            members.append(task['id'])
+            task.update(status='batched', batch_leader=leader['id'], started_at=self.minute,
+                        elapsed=0, initial_elapsed=0, hands=0, initial_hands=0)
+        if members:
+            leader['batch_members'] = members
 
     def _share_wing_basket(self, leader, ordered_tasks, dish_by_id):
         """Combine only already-waiting compatible raw wings at basket loading.
@@ -774,8 +964,35 @@ class Demo:
             followers.append(task)
         if not followers:
             return
-        leader['batch_members'] = [t['id'] for t in followers]
         leader['batch_pieces'] = pieces
+        self._combine_cooking_load(leader, followers)
+
+    def _share_indian_cooking_load(self, leader, ordered_tasks, task_by_id):
+        load = leader['indian_load']
+        _, _, limit = load
+        followers = []
+        for task in ordered_tasks:
+            if len(followers) + 1 >= limit:
+                break
+            if task is leader or task['status'] != 'waiting' or task.get('indian_load') != load:
+                continue
+            if any(task_by_id[dep]['status'] != 'done' or task_by_id[dep]['finished_at'] == self.minute
+                   for dep in task['dependencies']):
+                continue
+            followers.append(task)
+        if followers:
+            # Keep the slowest cooking cycle and enough equipment time for all
+            # of the original handling, under the chef's one-minute budget.
+            elapsed = max(leader['elapsed'], *(task['elapsed'] for task in followers),
+                          leader['hands'] + sum(task['hands'] for task in followers))
+            leader['elapsed'] = leader['initial_elapsed'] = elapsed
+            self._combine_cooking_load(leader, followers)
+            for task in followers:
+                task['started_at'] = self.minute
+
+    @staticmethod
+    def _combine_cooking_load(leader, followers):
+        leader['batch_members'] = [t['id'] for t in followers]
         # Preserve arrival-time labor attribution when the shared cook task
         # takes over handling from a more recently created order.
         leader['arrival_hands'] = leader['initial_hands']
@@ -785,15 +1002,61 @@ class Demo:
             leader['initial_hands'] += task['initial_hands']
             task.update(status='batched', batch_leader=leader['id'], elapsed=0,
                         initial_elapsed=0, hands=0, initial_hands=0)
-        ticks = len(leader['work_schedule'])
+        ticks = math.ceil(leader['elapsed'])
         priority = list(dict.fromkeys([0, ticks-1, ticks//2] + list(range(ticks))))
         schedule = [0.0]*ticks
         remaining = leader['hands']
         for i in priority:
             schedule[i] = min(1.0, remaining)
             remaining -= schedule[i]
-        assert remaining <= 1e-8, 'Wing handling must fit the shared cook cycle'
+        assert remaining <= 1e-8, 'Handling must fit the shared cook cycle'
         leader['work_schedule'] = schedule
+
+    def _dispatch_priority(self, tasks):
+        """Rank waiting work using ticket deadlines and remaining dependencies."""
+        paths = {}
+        ticket_work = Counter()
+        for task in reversed(tasks):
+            if task['status'] == 'done':
+                continue
+            task_id = task['id']
+            path = math.ceil(task['elapsed']) + paths.get(task_id, 0)
+            paths[task_id] = path
+            ticket_work[task['ticket_id']] += task['hands']
+            for dep in task['dependencies']:
+                paths[dep] = max(paths.get(dep, 0), path)
+
+        deadlines = {t['id']: min(t.get('service_limit_at', t['created']+89), t['created']+89)
+                     for t in self.tickets if t['ready'] is None}
+        tickets = {t['id']: t for t in self.tickets if t['ready'] is None}
+
+        def priority(task):
+            ticket_id = task['ticket_id']
+            path = paths.get(task['id'], 0)
+            # Keep bulk prep in its original age order relative to work with
+            # no ticket. Scarce prep labor is still assigned by _produce.
+            deadline = deadlines.get(ticket_id, task['created']+89)
+            if self.dispatch_rule == 'ticket_slack':
+                slack = min(deadline-self.minute-path,
+                            deadline-self.minute-ticket_work[ticket_id])
+                return task['status'] != 'active', slack, ticket_work[ticket_id], -path, task['id']
+            return task['status'] != 'active', deadline-self.minute-path, tickets.get(ticket_id, task)['created'], task['id']
+
+        return sorted(tasks, key=priority)
+
+    def expected_curry_tikka(self):
+        """Forecast portions before intake closes using the plan's hourly demand."""
+        lookahead = 120 if 15*60 <= self.minute < 17*60 else 60
+        end = min(self.order_cutoff, self.minute + lookahead)
+        expected = 0
+        for hour in range(self.minute//60, (end-1)//60+1):
+            index = hour - self.profile['open_hour']
+            minutes = min(end, (hour+1)*60) - max(self.minute, hour*60)
+            items = sum(self.plan[key]*self.plan['channel_shares'][channel][index]*per_arrival
+                        for key, channel, per_arrival in (('diners', 'Dine-in', 1), ('pickup', 'Pickup', 4.56),
+                                                          ('delivery', 'Delivery', 4.56), ('unknown', 'Unknown', 4.56)))
+            expected += minutes*items/60
+        return math.ceil(expected*self.tikka_share)
 
     def _produce(self):
         self.check_service_limits()
@@ -805,16 +1068,23 @@ class Demo:
                     self.stock[component] -= 1
                 dish['reserved'] = True
         ingredients_needed = self.unreserved_ingredients()
+        draining = self.indian and self.minute >= self.order_cutoff
+        if draining:
+            # Queued replenishment has no ticket dependency until a portion is
+            # reserved. Drop unused pending batches once intake has stopped.
+            self.tasks[:] = [task for task in self.tasks if not (
+                task['status'] == 'waiting' and task['component']
+                and self.stock[task['component']] >= ingredients_needed[task['component']])]
         for component, stock in self.stock.items():
             # Rebuild dinner pars during afternoon prep, then replenish against a small service buffer.
-            batch = BATCH_SPECS.get(component) if self.indian else american.BATCHES.get(component)
+            batch = self.batch_specs.get(component)
             target = self.pars[component] if 15*60 <= self.minute < 17*60 else 25
             if batch:
                 target = self.pars[component] if self.preparing else 0
-                # Refill one shared batch only for outstanding demand, not speculative night prep.
-                waiting = ingredients_needed[component]
-                target = max(target, waiting)
-            if self.minute >= self.close_minute:
+                target = max(target, ingredients_needed[component])
+                if component == CURRY_TIKKA and not self.preparing and self.minute < self.order_cutoff:
+                    target += self.expected_curry_tikka() + batch['yield']
+            if draining or self.minute >= self.close_minute or (self.indian and not self.has_forecast_demand):
                 target = ingredients_needed[component]
             if stock < target and not any(t['component'] == component and t['status'] != 'done' for t in self.tasks):
                 elapsed = 25 if 'Rice' in component else (30 if 'base' in component or 'sauce' in component else 15)
@@ -822,7 +1092,10 @@ class Demo:
                 station = 'Stock pot' if self.indian else 'Prep'
                 if batch:
                     elapsed, hands = batch['elapsed'], batch['hands']
+                    station = batch.get('station', station)
                 task = self.new_task(station, elapsed, hands, component=component)
+                if batch and 'positions' in batch:
+                    task['positions'] = batch['positions']
                 task['batch_yield'] = batch['yield'] if batch else 40
         # Include newly created replenishment tasks.
         task_by_id = {task['id']: task for task in self.tasks}
@@ -837,7 +1110,9 @@ class Demo:
             self.specs[t['station']]['group'] == 'appetizer' and not t.get('borrowed') and t['status'] != 'done'
             for t in self.tasks)
         ordered_tasks = self.tasks
-        if self.indian:
+        if self.indian and self.dispatch_rule != 'current':
+            ordered_tasks = self._dispatch_priority(self.tasks)
+        elif self.indian:
             # Protect active cooking. For waiting work, subtract its remaining
             # cooking chain from arrival time so long raw cooking starts ahead
             # of quick sides; arrival time still ages every waiting task.
@@ -879,7 +1154,8 @@ class Demo:
             if task.get('borrowed'):
                 group = 'curry'
             positions = task.get('positions', 1)
-            eligible_workers = [w for w in workers if group in w['skills'] and w['remaining'] > 0]
+            minimum_remaining = 1e-8 if self.indian and station == 'Packing' else 0
+            eligible_workers = [w for w in workers if group in w['skills'] and w['remaining'] > minimum_remaining]
             if self.indian and group == 'prep':
                 # Preserve scarce station chefs when the scheduled helper can
                 # do bulk prep. Otherwise use the chef with less line work.
@@ -906,6 +1182,10 @@ class Demo:
                     for component, count in ingredients.items():
                         self.stock[component] -= count
                     task['ingredients_reserved'] = True
+                if task.get('naan_batch'):
+                    self._share_naan_handling(task, ordered_tasks, task_by_id)
+                if task.get('indian_load'):
+                    self._share_indian_cooking_load(task, ordered_tasks, task_by_id)
                 if not self.indian:
                     self._share_wing_basket(task, ordered_tasks, dish_by_id)
                 task['status'] = 'active'
@@ -936,6 +1216,8 @@ class Demo:
             if task['hands'] <= 1e-8 and task['elapsed'] <= 0:
                 task['status'] = 'done'
                 task['finished_at'] = self.minute
+                if self.indian and station == 'Packing':
+                    active[station] -= positions
                 for member in task.get('batch_members', []):
                     task_by_id[member].update(status='done', finished_at=self.minute)
                 if task['component']:
@@ -950,6 +1232,7 @@ class Demo:
             if ticket['ready'] is None and all(d['done'] for d in ticket['dishes']) and (
                     'finish_task' not in ticket or ticket['finish_task']['status'] == 'done'):
                 ticket['ready'] = self.minute
+                self.last_ticket_ready = self.minute
                 self.served_tickets += 1
                 if 'service_limit_at' in ticket and not ticket['recovery_required']:
                     self.completed_before_limit[ticket['channel']] += 1
@@ -1098,18 +1381,21 @@ class Demo:
         self.events.append({'id': len(self.events)+1, 'time': clock(self.minute), 'kind': kind,
                             'title': title, 'message': message, 'details': details})
 
-    def step(self):
+    def step(self, *, snapshot=True):
         if self.complete:
-            return self.snapshot()
+            return self.snapshot() if snapshot else None
         self.step_number += 1
         self.arrivals.clear()
         for _ in range(STEP_MINUTES):
             self._minute()
+        if self.search_dispatch and self.minute == self.order_cutoff:
+            self.reorder_for_clearance()
         self.current = self.kitchen_snapshot()
         capacity = self.current['capacity']
         previous_work = self.timeline[-1]['unfinished_work'] if self.timeline else self.previous_work
         growing = self.current['unfinished_work'] > previous_work + 1e-6
-        deadline_risk = self.accepted_deadline_risk()
+        commitments, _ = self.admission_projection()
+        deadline_risk = self.accepted_deadline_risk(commitments)
         capacity['deadline_risk'] = deadline_risk
         capacity['thresholds'] = self.policy
         capacity['calibration_status'] = 'scheduler_admission' if self.schedule_admission else (self.calibration or {}).get('status', 'fixed_rule')
@@ -1159,7 +1445,7 @@ class Demo:
             previous = self.ordering_paused
             policy = self.config.get('intervention', 'pause')
             if policy == 'auto' and self.schedule_admission:
-                self.ordering_paused = not self.delivery_admission_available()
+                self.ordering_paused = not self.delivery_admission_available(commitments)
                 self.auto_growth_checks = 0
                 self.pause_recovery_checks = 0
             elif policy == 'auto':
@@ -1205,7 +1491,7 @@ class Demo:
                 for command in self.pending_controls:
                     for provider in list(command['remaining']):
                         self.apply_platform_control(provider, command['payload'])
-        self.estimate_open_tickets()
+        self.estimate_open_tickets(commitments)
         self.current['tickets'] = self.kitchen_snapshot()['tickets']
         self.timeline.append({'time': clock(self.minute), 'minute': self.minute,
                               'clearance_minutes': value, 'status': self.current['status'],
@@ -1224,7 +1510,7 @@ class Demo:
                              and all(t['status'] == 'done' for t in self.tasks))
             if self.complete:
                 self.note('MONITOR', 'Kitchen cleared', 'All accepted tickets and outstanding kitchen tasks are complete.')
-        return self.snapshot()
+        return self.snapshot() if snapshot else None
 
     def apply_platform_control(self, provider, command):
         receiver = self.platforms[provider]
@@ -1272,6 +1558,7 @@ class Demo:
                          'total_steps': self.total_steps, 'complete': self.complete,
                          'intake_closed': self.minute >= self.order_cutoff,
                          'open_at_intake_cutoff': self.open_at_intake_cutoff, 'open_at_close': self.open_at_close,
+                         'last_ticket_ready': clock(self.last_ticket_ready) if self.last_ticket_ready is not None else None,
                          'order_cutoff': clock(self.order_cutoff), 'seating_cutoff': clock(self.seating_cutoff),
                          'online_quote': self.online_quote(),
                          'throttled': self.ordering_paused and self.minute < self.order_cutoff,

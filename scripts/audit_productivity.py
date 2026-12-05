@@ -12,7 +12,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from main import DemoConfig
-from workflow import Demo, clock
+from workflow import BY_NAME, Demo, clock
 
 
 def audit_service(service_date, seed):
@@ -44,6 +44,20 @@ def audit_service(service_date, seed):
         occupied = Counter()
         for task in tasks.values():
             old_hands, old_elapsed, old_status = before.get(task['id'], (task['initial_hands'], task['initial_elapsed'], 'waiting'))
+            if old_status == 'waiting' and task.get('naan_batch') and (leader_id := task.get('batch_leader')):
+                leader = tasks[leader_id]
+                assert task['id'] in leader['batch_members']
+                assert leader['station'] == task['station']
+                assert leader['started_at'] == task['started_at'] == model.minute
+                assert (old_hands, old_elapsed) == (leader['initial_hands'], leader['initial_elapsed'])
+                old_hands = old_elapsed = 0  # The shared handling step is charged to the leader.
+            if old_status == 'waiting' and task.get('indian_load') and task.get('started_at') == model.minute:
+                if leader_id := task.get('batch_leader'):
+                    assert task['id'] in tasks[leader_id]['batch_members']
+                    old_hands = old_elapsed = 0
+                elif members := task.get('batch_members'):
+                    old_hands += sum(before[member][0] for member in members)
+                    old_elapsed = task['initial_elapsed']
             assert abs(old_hands-task['hands']-used[task['id']]) < 1e-7, ('labor conservation', task)
             assert -1e-8 <= old_elapsed-task['elapsed'] <= 1+1e-8, ('elapsed time', task)
             assert task['hands'] >= -1e-8 and task['elapsed'] >= 0
@@ -72,8 +86,11 @@ def audit_service(service_date, seed):
         for ticket in model.tickets:
             if ticket['ready'] is not None:
                 assert all(d['done'] for d in ticket['dishes'])
-                assert ticket['finish_task']['status'] == 'done'
-                assert ticket['ready'] == ticket['finish_task']['finished_at']
+                tasks = [task for dish in ticket['dishes'] for task in dish['tasks']]
+                if finish := ticket.get('finish_task'):
+                    tasks.append(finish)
+                assert all(task['status'] == 'done' for task in tasks)
+                assert ticket['ready'] == max(task['finished_at'] for task in tasks)
         totals['minutes_checked'] += 1
         totals['task_checks'] += len(tasks)
 
@@ -94,7 +111,7 @@ def audit_service(service_date, seed):
 
 def isolated_dish(name):
     model = Demo(DemoConfig(cuisine='Indian', daily_covers=0,pickup_orders=0,delivery_orders=0).model_dump(mode='json'))
-    model.tasks.clear()
+    model.stock.update(Counter(BY_NAME[name]['components']))
     ticket = model.add_ticket('Pickup', 1, menu_choices=[name])
     stages = [{'station': t['station'], 'equipment_minutes': round(t['initial_elapsed'],2),
                'hands_on_minutes': round(t['initial_hands'],2)} for t in ticket['dishes'][0]['tasks']]

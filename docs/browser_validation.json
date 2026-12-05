@@ -1,8 +1,8 @@
 {
-  "summary": "Intake closed at 8:45 PM with 8 open tickets. Kitchen cleared at 9:20 PM. 72 kitchen tickets completed since opening: 10 dine-in + 62 online. 0 tickets reached their cancel / comp limit.",
+  "summary": "Intake closed at 8:45 PM with 2 open tickets. Kitchen cleared at 9:00 PM. 72 kitchen tickets completed since opening: 8 dine-in + 64 online. 0 tickets reached their cancel / comp limit.",
   "status_changes": [
     {
-      "time": "5:00 PM",
+      "time": "10:00 AM",
       "states": [
         "Accepting Orders",
         "Accepting Orders",
@@ -10,7 +10,7 @@
       ]
     },
     {
-      "time": "5:05 PM",
+      "time": "10:10 AM",
       "states": [
         "Busy Mode",
         "Busy Mode",
@@ -18,7 +18,7 @@
       ]
     },
     {
-      "time": "5:25 PM",
+      "time": "10:25 AM",
       "states": [
         "Accepting Orders",
         "Accepting Orders",
@@ -26,7 +26,87 @@
       ]
     },
     {
-      "time": "6:00 PM",
+      "time": "11:35 AM",
+      "states": [
+        "Busy Mode",
+        "Busy Mode",
+        "Busy Mode"
+      ]
+    },
+    {
+      "time": "11:50 AM",
+      "states": [
+        "Accepting Orders",
+        "Accepting Orders",
+        "Accepting Orders"
+      ]
+    },
+    {
+      "time": "2:15 PM",
+      "states": [
+        "Busy Mode",
+        "Busy Mode",
+        "Busy Mode"
+      ]
+    },
+    {
+      "time": "2:35 PM",
+      "states": [
+        "Accepting Orders",
+        "Accepting Orders",
+        "Accepting Orders"
+      ]
+    },
+    {
+      "time": "3:00 PM",
+      "states": [
+        "Busy Mode",
+        "Busy Mode",
+        "Busy Mode"
+      ]
+    },
+    {
+      "time": "4:15 PM",
+      "states": [
+        "Accepting Orders",
+        "Accepting Orders",
+        "Accepting Orders"
+      ]
+    },
+    {
+      "time": "4:30 PM",
+      "states": [
+        "Busy Mode",
+        "Busy Mode",
+        "Busy Mode"
+      ]
+    },
+    {
+      "time": "5:30 PM",
+      "states": [
+        "Accepting Orders",
+        "Accepting Orders",
+        "Accepting Orders"
+      ]
+    },
+    {
+      "time": "6:20 PM",
+      "states": [
+        "Busy Mode",
+        "Busy Mode",
+        "Busy Mode"
+      ]
+    },
+    {
+      "time": "7:30 PM",
+      "states": [
+        "Accepting Orders",
+        "Accepting Orders",
+        "Accepting Orders"
+      ]
+    },
+    {
+      "time": "7:55 PM",
       "states": [
         "Busy Mode",
         "Busy Mode",
@@ -46,12 +126,17 @@
   "scheduler_capacity_fixture_pause_and_recovery": true,
   "fresh_service_randomness_after_reload": true,
   "replay_preserves_randomness": true,
+  "first_visit_shows_service_settings_without_a_profile": true,
+  "service_settings_survive_reload": true,
+  "return_to_settings_after_playback_failure": true,
+  "fast_only_playback": true,
+  "full_indian_service_autoplay": true,
   "startup_without_calibration": true,
   "uncached_startup_seconds": 0.07,
   "calibration_trials": 0,
   "runtime_uses_matching_policy_or_baseline": true,
   "cancel_comp_limits_visible": true,
-  "american_summary": "Intake closed at 9:45 PM with 1 open tickets. Kitchen cleared at 10:00 PM. 369 kitchen tickets completed since opening: 94 dine-in + 275 online. 0 tickets reached their cancel / comp limit. Weekend: Intake closed at 9:45 PM with 0 open tickets. Kitchen cleared at 10:00 PM. 358 kitchen tickets completed since opening: 216 dine-in + 142 online. 0 tickets reached their cancel / comp limit.",
+  "american_summary": "Intake closed at 9:45 PM with 0 open tickets. Kitchen cleared at 10:00 PM. 340 kitchen tickets completed since opening: 106 dine-in + 234 online. 0 tickets reached their cancel / comp limit. Weekend: Intake closed at 9:45 PM with 0 open tickets. Kitchen cleared at 10:00 PM. 347 kitchen tickets completed since opening: 193 dine-in + 154 online. 0 tickets reached their cancel / comp limit.",
   "failed_plan_retry": true,
   "restored_monitor_layout": true,
   "task_workspace_tabs": true,
@@ -67,7 +152,7 @@
   "workload_chart_keeps_opening_history_in_bounds": true,
   "scheduled_cutoff_logs_closure": true,
   "mobile_pages": [
-    "Kitchen Monitor",
+    "Monitor",
     "Menu",
     "Kitchen",
     "Traffic",

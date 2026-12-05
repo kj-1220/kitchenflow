@@ -63,7 +63,10 @@ class ToastTests(unittest.TestCase):
 
     def test_catalog_respects_document_and_covers_all_sales(self):
         self.assertEqual(BY_NAME['Bone-In Tandoori Chicken']['steps'][0][1], (20, 30))
-        self.assertEqual(BY_NAME['Butter Chicken']['steps'][0][0], 'Tandoor')
+        from toast_data import CURRY_TIKKA, CURRY_TIKKA_DISHES
+        for name in CURRY_TIKKA_DISHES:
+            self.assertEqual(BY_NAME[name]['steps'], [('Curry burner', (5, 8), 'continuous')])
+            self.assertIn(CURRY_TIKKA, BY_NAME[name]['components'])
         self.assertEqual(BY_NAME['Chicken Makhani']['steps'][-1][2], 'continuous')
         self.assertEqual(BY_NAME['Garlic Naan']['steps'], [('Naan bench', 2, 2), ('Tandoor wall', 2, 0), ('Bread finish', 1, 1)])
         self.assertEqual(BY_NAME['Vegetable Samosa']['steps'][0][0], 'Vegetarian fryer')

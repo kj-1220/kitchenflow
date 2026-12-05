@@ -93,7 +93,7 @@ def inspect_layout(browser, base):
     page.wait_for_function('entry?.plan')
     assert '14 after' in page.locator('#kitchen-notes').inner_text()
     assert 'Six twin-basket fryers' in page.locator('#kitchen-notes').inner_text()
-    page.goto(base+'/menu')
+    page.goto(base+'/menu?cuisine=Indian')
     page.wait_for_function('entry?.plan')
     groups = page.locator('.menu-group').all_text_contents()
     assert len(groups) == len(set(groups)), 'Repeated menu group headings'
@@ -162,11 +162,40 @@ def validate():
     try:
         with patch.object(httpx.AsyncClient, 'post', new=receiver_request), sync_playwright() as browser_api:
             browser = browser_api.chromium.launch(executable_path=os.environ.get('KITCHENFLOW_BROWSER_PATH'))
+            settings = browser.new_page()
+            settings.goto(base)
+            settings.locator('#profile-prompt').wait_for()
+            assert settings.locator('[name=restaurant]:checked').count() == 0
+            assert settings.locator('#setup').is_visible()
+            assert settings.locator('#run').is_disabled()
+            settings.fill('#service-date', '2026-12-13')
+            settings.locator('#service-date').dispatch_event('change')
+            settings.select_option('#scenario', 'dinner_rush')
+            settings.select_option('#time-range', 'afternoon')
+            settings.reload()
+            settings.locator('#profile-prompt').wait_for()
+            assert settings.locator('[name=restaurant]:checked').count() == 0
+            assert settings.locator('#service-date').input_value() == '2026-12-13'
+            assert settings.locator('#scenario').input_value() == 'dinner_rush'
+            assert settings.locator('#time-range').input_value() == 'afternoon'
+            settings.locator('.restaurant-switch label:has([value="American"])').click()
+            settings.wait_for_function('entry?.plan')
+            assert settings.locator('#profile-prompt').is_hidden()
+            assert settings.locator('#run').is_enabled()
+            for navigate in (settings.reload, lambda: settings.goto(base)):
+                navigate()
+                settings.wait_for_function('entry?.plan')
+                assert settings.locator('[name=restaurant]:checked').input_value() == 'American'
+                assert settings.locator('#service-date').input_value() == '2026-12-13'
+                assert settings.locator('#scenario').input_value() == 'dinner_rush'
+                assert settings.locator('#time-range').input_value() == 'afternoon'
+            settings.close()
+
             randomness = browser.new_page()
             randomness.set_default_timeout(20000)
             new_seeds = []
             for _ in range(2):
-                randomness.goto(base)
+                randomness.goto(base+'/simulation?cuisine=Indian')
                 randomness.wait_for_function('entry?.plan && !entry.busy')
                 randomness.click('#run')
                 randomness.wait_for_function('current && !entry.busy')
@@ -180,7 +209,7 @@ def validate():
             inspect_layout(browser, base)
             ranges = browser.new_page(viewport={'width': 390, 'height': 1000})
             ranges.set_default_timeout(120000)
-            ranges.goto(base)
+            ranges.goto(base+'/simulation?cuisine=Indian')
             ranges.wait_for_function('entry?.plan')
             ranges.locator('.restaurant-switch label:has([value="American"])').click()
             ranges.wait_for_function('entry?.cuisine === "American" && entry.plan')
@@ -228,12 +257,14 @@ def validate():
             page = browser.new_page(viewport={'width': 1440, 'height': 1100})
             page.set_default_timeout(120000)
             page.on('pageerror', lambda error: errors.append(str(error)))
-            page.goto(base)
+            page.add_init_script('crypto.getRandomValues = values => { values[0] = 42; return values; };')
+            page.goto(base+'/simulation?cuisine=Indian&range=all_day')
             page.wait_for_function("entry?.plan && !document.getElementById('run').disabled")
             assert page.locator('[name=restaurant]:checked').input_value() == 'Indian'
             assert page.locator('#service-date').input_value() == '2026-12-07'
             assert page.locator('#intervention').count() == 0
             assert page.locator('#experiment-panel').count() == 0
+            assert page.locator('#step, #speed').count() == 0
             page.screenshot(path=str(ROOT/'presentation/assets/workflow.png'), full_page=True)
 
             def pause():
@@ -241,12 +272,11 @@ def validate():
                     page.click('#play')
 
             def step():
-                page.click('#step')
-                page.wait_for_function('!entry.busy')
+                page.evaluate('advance()')
 
             page.click('#run')
             page.wait_for_function('current && !entry.busy')
-            pause()
+            assert page.locator('#play').inner_text() == 'Pause'
             page.click('#tab-results')
             for selector in ('#work-results', '#admission-status', '#service-targets'):
                 assert page.locator(selector).is_visible()
@@ -254,7 +284,6 @@ def validate():
                 'Channel', 'Completed tickets', 'Average ready time (min)', 'Longest ready time (min)', 'Open tickets']
             assert page.locator('#guest-walkouts').inner_text() == 'Not tracked'
             page.click('#tab-stations')
-            initial_step = page.evaluate('current.step')
             changes, seen, previous = [], set(), None
             recovered = False
             for _ in range(200):
@@ -272,18 +301,22 @@ def validate():
                     seen.update(states)
                 if page.evaluate('current.complete'):
                     break
-                step()
+                at = page.evaluate('current.step')
+                page.wait_for_function('at => current.step > at || current.complete', arg=at)
             assert page.evaluate('current.complete && current.kitchen.open_tickets === 0')
-            assert {'Busy Mode', 'Closed'} <= seen
+            assert {'Accepting Orders', 'Busy Mode', 'Closed'} <= seen
+            assert any(before['states'] == ['Busy Mode']*3 and after['states'] == ['Accepting Orders']*3
+                       for before, after in zip(changes, changes[1:]))
             assert page.locator('#closing-outcomes').is_visible()
+            assert page.locator('#closing #order-outcomes').is_visible()
             assert page.locator('.agent-decision').count() == 0
             assert page.locator('.prototype-purpose').count() == 0
             recovery = page.evaluate('current.kitchen.service_recovery')
             page.click('#tab-results')
             assert page.locator('#result-recovery').inner_text() == str(recovery['required'])
             assert page.locator('#result-within-limit').inner_text() == str(recovery['completed_before_limit'])
-            assert page.locator('#refusal-reasons').is_visible()
-            assert 'could not fit the schedule' in page.locator('#refusal-reasons').inner_text()
+            assert 'could not fit the schedule' not in page.locator('#work-results').inner_text()
+            assert 'includes' in page.locator('#closing-outcomes').inner_text()
             summary = page.locator('#closing-summary').inner_text()
             print(summary, flush=True)
             assert page.evaluate('current.pending_controls === 0 && current.pending_notifications === 0')
@@ -303,14 +336,12 @@ def validate():
                 stress_id = stress.evaluate('current.session_id')
             stress_model = main.sessions[stress_id]['demo']
             stress_model.new_task('Packing', 120, 120)
-            stress.click('#step')
-            stress.wait_for_function('!entry.busy')
+            stress.evaluate('advance()')
             assert stress.locator('.app-intake').all_text_contents() == ['Paused']*3
             stress.locator('#live-overview').screenshot(path=str(ROOT/'presentation/assets/live-service.png'))
             stress_recovered = False
             for _ in range(30):
-                stress.click('#step')
-                stress.wait_for_function('!entry.busy')
+                stress.evaluate('advance()')
                 if stress.locator('.app-intake').all_text_contents() in (['Busy Mode']*3, ['Accepting Orders']*3):
                     stress_recovered = True
                     break
@@ -318,7 +349,7 @@ def validate():
             stress.locator('#live-overview').screenshot(path=str(ROOT/'presentation/assets/capacity-recovery.png'))
             stress.close()
 
-            for label in ['Menu', 'Kitchen', 'Traffic', 'Kitchen Monitor']:
+            for label in ['Menu', 'Kitchen', 'Traffic', 'Monitor']:
                 page.get_by_role('navigation', name='Pages').get_by_role('link', name=label, exact=True).click()
                 if label == 'Menu':
                     page.fill('#menu-search', 'tandoori chicken')
@@ -341,7 +372,7 @@ def validate():
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             page.screenshot(path=str(DIAGNOSTIC_IMAGES/'calibration-390.png'))
             page.set_viewport_size({'width': 1440, 'height': 1100})
-            page.get_by_role('navigation', name='Pages').get_by_role('link', name='Kitchen Monitor', exact=True).click()
+            page.get_by_role('navigation', name='Pages').get_by_role('link', name='Monitor', exact=True).click()
 
             assert page.locator('#closing form').count() == 0
             assert page.locator('#setup').locator('..').get_attribute('class') == 'brief-form'
@@ -350,9 +381,17 @@ def validate():
             page.wait_for_function('current && !entry.busy && !current.complete')
             assert page.evaluate('!playing')
             assert page.evaluate('current.config.seed') == replay_seed
-            assert page.evaluate('current.step') == initial_step
+            assert page.evaluate('current.step') == 0
             page.wait_for_timeout(800)
-            assert page.evaluate('current.step') == initial_step
+            assert page.evaluate('current.step') == 0
+            page.route('**/api/demo/*/step', lambda route: route.abort(), times=1)
+            page.click('#play')
+            page.wait_for_function('!playing && document.querySelector("#status.error")')
+            page.get_by_role('button', name='Return to Settings').click()
+            assert page.locator('#setup').is_visible()
+            assert page.locator('#run').is_enabled()
+            assert page.locator('#time-range').input_value() == 'all_day'
+            assert page.evaluate('current === null && entry.snapshot === null')
             # Exercise provider failure from opening, independent of dinner carry-over.
             page.goto(base+'/simulation?cuisine=Indian&range=all_day')
             page.wait_for_function('entry?.plan')
@@ -370,7 +409,7 @@ def validate():
             inspect_live_layout(page)
             assert page.locator('.app-intake').all_text_contents() == ['Busy Mode']*3
             assert page.evaluate('current.pending_controls === 0 && current.pending_notifications === 0')
-            # Pause blocks automatic playback, Step advances exactly once, Replay resets.
+            # Pause blocks automatic playback and Replay resets.
             at = page.evaluate('current.step')
             page.wait_for_timeout(800)
             assert page.evaluate('current.step') == at
@@ -384,7 +423,7 @@ def validate():
             at = page.evaluate('current.step')
             page.wait_for_timeout(800)
             assert page.evaluate('current.step') == at
-            page.get_by_role('navigation', name='Pages').get_by_role('link', name='Kitchen Monitor', exact=True).click()
+            page.get_by_role('navigation', name='Pages').get_by_role('link', name='Monitor', exact=True).click()
             assert page.evaluate('current.step') == at
 
             # Pending close commands remain retryable even after all food is finished.
@@ -396,15 +435,16 @@ def validate():
             assert page.evaluate('current.complete && current.pending_controls > 0')
             assert page.evaluate('current.intake_closed && current.ordering_controls["Uber Eats"].state !== "Closed" && current.ordering_controls["Uber Eats"].pending')
             assert page.locator('.app-intake').nth(1).inner_text() != 'Closed'
-            assert page.locator('#step').inner_text() == 'Retry Updates'
+            assert page.locator('#retry-updates').is_visible()
             failure['enabled'] = False
-            step()
+            page.click('#retry-updates')
+            page.wait_for_function('!entry.busy')
             assert page.evaluate('current.pending_controls === 0 && current.pending_notifications === 0')
             assert page.locator('#playback-strip').is_hidden()
             assert page.locator('#closing-actions #replay').is_enabled()
             assert page.locator('#closing-actions #return-to-setup').inner_text() == 'Return to Run Menu'
             assert page.locator('#play').is_disabled()
-            assert page.locator('#step').is_disabled()
+            assert page.locator('#retry-updates').is_hidden()
             page.click('#return-to-setup')
             assert page.evaluate('current === null && entry.snapshot === null && !playing')
             assert page.locator('#setup').is_visible()
@@ -494,7 +534,7 @@ def validate():
             assert page.locator('#run').is_disabled()
             page.get_by_role('navigation', name='Pages').get_by_role('link', name='Menu', exact=True).click()
             page.wait_for_function('entry.plan !== null')
-            page.get_by_role('navigation', name='Pages').get_by_role('link', name='Kitchen Monitor', exact=True).click()
+            page.get_by_role('navigation', name='Pages').get_by_role('link', name='Monitor', exact=True).click()
             assert page.locator('#run').is_enabled()
             # Uncached service startup must never call the calibration job endpoint.
             calibration_requests = []
@@ -524,6 +564,9 @@ def validate():
             assert not errors, errors
             result = {'summary': summary, 'status_changes': changes, 'normal_service_reopened_after_pause': recovered, 'scheduler_capacity_fixture_pause_and_recovery': stress_recovered,
                       'fresh_service_randomness_after_reload': True, 'replay_preserves_randomness': True,
+                      'first_visit_shows_service_settings_without_a_profile': True,
+                      'service_settings_survive_reload': True, 'return_to_settings_after_playback_failure': True,
+                      'fast_only_playback': True, 'full_indian_service_autoplay': True,
                       'startup_without_calibration': True, 'uncached_startup_seconds': startup_seconds, 'calibration_trials': 0, 'runtime_uses_matching_policy_or_baseline': True, 'cancel_comp_limits_visible': True,
                       'american_summary': american_summary, 'failed_plan_retry': True,
                       'restored_monitor_layout': True, 'task_workspace_tabs': True,
@@ -534,7 +577,7 @@ def validate():
                       'profile_switch_uses_profile_default_range': True,
                       'workload_chart_keeps_opening_history_in_bounds': True,
                       'scheduled_cutoff_logs_closure': True,
-                      'mobile_pages': ['Kitchen Monitor', 'Menu', 'Kitchen', 'Traffic', 'Documentation'],
+                      'mobile_pages': ['Monitor', 'Menu', 'Kitchen', 'Traffic', 'Documentation'],
                       'javascript_errors': errors}
             (ROOT/'docs/browser_validation.json').write_text(json.dumps(result, indent=2)+'\n')
             print('Browser controls, full service, provider failures, recovery, calibration and mobile checks passed.', flush=True)

@@ -5,14 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>KitchenFlow</title>
     <link rel="icon" type="image/png" href="/icon.png" />
-    <link rel="stylesheet" href="/static/app.css?v=20261202-closing-cutoffs" />
+    <link rel="stylesheet" href="/static/app.css?v=20261202-wordmark" />
   </head>
   <body>
     <main>
       <header class="app-bar">
-        <div class="wordmark">Kitchen<span>Flow</span></div>
+        <a class="wordmark" href="/" data-home aria-label="KitchenFlow home">Kitchen<span>Flow</span></a>
         <nav class="page-nav" aria-label="Pages">
-          <a data-page="simulation" href="/simulation">Kitchen Monitor</a
+          <a data-page="simulation" href="/simulation">Monitor</a
           ><a data-page="menu" href="/menu">Menu</a>
           <a data-page="kitchen" href="/kitchen">Kitchen</a
           ><a data-page="traffic" href="/traffic">Traffic</a>
@@ -32,13 +32,12 @@
               type="radio"
               name="restaurant"
               value="Indian"
-              checked
             /><span>Indian</span></label
           >
         </div>
       </header>
       <p id="load-error" role="alert" hidden></p>
-      <section id="page-simulation" aria-label="Kitchen Monitor">
+      <section id="page-simulation" aria-label="Monitor" hidden>
         <figure
           class="workflow-overview"
           aria-label="KitchenFlow operating workflow"
@@ -80,6 +79,7 @@
             <dl id="closing-outcomes" class="completion-outcomes" hidden></dl>
             <div id="closing-actions" class="playback-actions" aria-label="Completed service actions">
               <button id="return-to-setup" type="button">Return to Run Menu</button>
+              <button id="retry-updates" class="secondary" type="button" hidden>Retry Updates</button>
             </div>
           </section>
           <div class="playback-strip" id="playback-strip">
@@ -100,19 +100,9 @@
               role="group"
               aria-label="Service playback"
             >
-              <button id="play" type="button">Pause</button
-              ><button id="step" class="secondary" type="button">
-                Next 5 min
-              </button>
-              <label
-                >Speed<select id="speed">
-                  <option value="700">Standard</option>
-                  <option value="180">Fast</option>
-                  <option value="1500">Slow</option>
-                </select></label
-              >
+              <button id="play" type="button">Pause</button>
               <button id="edit-run" class="secondary" type="button">
-                Settings</button
+                Return to Settings</button
               ><button
                 id="replay"
                 class="secondary"
@@ -231,11 +221,13 @@
           <summary>Service Settings</summary>
           <div class="brief-grid">
             <section class="brief-form">
-              <h2 id="service-heading">Service</h2>
+              <h2 id="service-heading">Service Settings</h2>
               <p id="dinner-window"></p>
+              <p id="profile-prompt" class="hint" hidden>Choose American or Indian above to start service.</p>
               <form id="setup">
                 <label id="range-field"
                   >Time range<select id="time-range">
+                    <option value="" hidden>Profile default</option>
                     <option value="all_day">All Day</option>
                     <option value="afternoon">Afternoon</option>
                     <option value="dinner">Dinner</option>
@@ -267,18 +259,18 @@
               <div class="driver-grid" aria-label="Kitchen inputs">
                 <a class="driver" data-page="menu" href="/menu"
                   ><strong>Menu</strong
-                  ><span id="menu-driver">Loading recipes…</span></a
+                  ><span id="menu-driver">Dishes and preparation times</span></a
                 >
                 <a class="driver" data-page="kitchen" href="/kitchen"
                   ><strong>Kitchen</strong
-                  ><span id="kitchen-driver">Loading capacity…</span></a
+                  ><span id="kitchen-driver">Staffing and equipment</span></a
                 >
                 <a class="driver" data-page="traffic" href="/traffic"
                   ><strong>Traffic</strong
-                  ><span id="traffic-driver">Loading demand…</span></a
+                  ><span id="traffic-driver">Hourly demand and order sources</span></a
                 >
               </div>
-              <figure class="hourly-preview">
+              <figure class="hourly-preview" hidden>
                 <figcaption>Share of daily demand by hour</figcaption>
                 <div id="arrival-bars"></div>
                 <div class="range-labels">
@@ -305,7 +297,6 @@
               <div><dt>Cancel / comp needed</dt><dd id="result-recovery">0</dd></div>
               <div><dt>Dine-in / delivery completed within limit</dt><dd id="result-within-limit">0</dd></div>
             </dl>
-            <p id="refusal-reasons" class="hint"></p>
           </section>
             <section id="admission-status" data-work-panel="results" class="detail-row work-panel is-inactive" hidden>
               <h3>Intake and Guest Outcomes</h3>
@@ -611,6 +602,6 @@
         </details>
       </footer>
     </main>
-    <script src="/static/app.js?v=20261202-service-continuity" defer></script>
+    <script src="/static/app.js?v=20261205-monitor-label" defer></script>
   </body>
 </html>
