@@ -78,8 +78,8 @@ DAY_PATTERNS = [
 def smooth_shares(anchors):
     """Minute-resolution linear intensity, tapering at opening/closing.
 
-    Normalize once, then aggregate the identical minute weights for charts.
-    Minute 0 has zero mass: service ticks sample minutes 1 through 659.
+    Normalize over the full profile hours to set the per-minute intensity.
+    Minute 0 has zero mass. Intake ends at each channel's cutoff.
     """
     points = [(0, 0)] + [(30+60*i, value) for i, value in enumerate(anchors)] + [(660, 0)]
     weights = []
@@ -162,24 +162,38 @@ def offered_menu(rng, channel, size):
     return rng.choices(range(len(CATALOG)), weights=weights, k=size)
 
 
-def plan(seats, service_date, diners, pickup, delivery):
+def plan(seats, service_date, diners, pickup, delivery, *, seating_minutes, order_minutes):
     weekday = date.fromisoformat(service_date).weekday()
     label = 'Online-heavy' if weekday in (0, 3) else 'Dine-in-heavy' if weekday >= 5 else 'Balanced'
     curves = demand_curves(weekday)
-    shares = {channel: curve[1] for channel, curve in curves.items()}
+    windows = (('Dine-in', 'diners', diners, seating_minutes),
+               ('Pickup', 'pickup', pickup, order_minutes),
+               ('Delivery', 'delivery', delivery, order_minutes))
+    shares = {}
+    expected_arrivals = {}
+    for channel, key, demand, cutoff in windows:
+        rates, _ = curves[channel]
+        hours = [sum(rates[start:min(start+60, cutoff)]) for start in range(0, len(rates), 60)]
+        in_window = sum(hours)
+        expected_arrivals[key] = demand*in_window
+        shares[channel] = [hour/in_window for hour in hours]
+
+    # Dine-in contributes one ticket per party, alongside pickup and delivery tickets.
+    parties = expected_arrivals['diners']/2.91
+    pickups = expected_arrivals['pickup']
+    deliveries = expected_arrivals['delivery']
+    tickets = parties + pickups + deliveries
+    combined = [(parties*shares['Dine-in'][i] + pickups*shares['Pickup'][i] + deliveries*shares['Delivery'][i])/tickets
+                for i in range(11)] if tickets else shares['Dine-in']
     pattern = DAY_PATTERNS[weekday]
-    # Chart combines expected tickets, not a sum of guests and tickets.
-    tickets = diners/2.91 + pickup + delivery
-    combined = [(diners/2.91*shares['Dine-in'][i] + pickup*shares['Pickup'][i] + delivery*shares['Delivery'][i])/tickets
-                if tickets else DINE_SHARES[i] for i in range(11)]
-    return dict(diners=diners, pickup=pickup, delivery=delivery, history=[],
+    return dict(diners=diners, pickup=pickup, delivery=delivery, history=[], expected_arrivals=expected_arrivals,
                 hourly_shares=combined, channel_shares=shares, scenario_label=label,
                 demand_pattern=pattern['label'], demand_description=pattern['note'],
                 demand_kind='scenario',
                 history_label=f'{label} planned demand — scenario assumptions, not historical observations',
                 input_version=VERSION,
-                hourly=[dict(hour=h, diners=round(diners*shares['Dine-in'][i], 1),
-                             online_orders=round(pickup*shares['Pickup'][i]+delivery*shares['Delivery'][i], 1),
+                hourly=[dict(hour=h, diners=round(expected_arrivals['diners']*shares['Dine-in'][i], 1),
+                             online_orders=round(pickups*shares['Pickup'][i]+deliveries*shares['Delivery'][i], 1),
                              cooks=LUNCH_COOKS if h < 16 else DINNER_COOKS) for i, h in enumerate(range(11, 22))],
                 lunch_cooks=LUNCH_COOKS, dinner_cooks=DINNER_COOKS, labor_hours=162,
                 staffing_note='8 line cooks before 4 PM; 14 after. Finishing specialists: 3 / 6, plus the shared lead. Packers: 2 / 4. Prep support: 11 AM–noon and 3–6 PM.',

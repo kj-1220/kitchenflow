@@ -345,25 +345,38 @@ class AmericanTests(unittest.TestCase):
 
     def test_arrival_rates_integrate_to_plan_and_chart_at_every_hour(self):
         from unittest.mock import patch
-        for day in ['2026-12-07', '2026-12-11', '2026-12-13']:
-            model = Demo(DemoConfig(cuisine='American', service_date=day).model_dump(mode='json'))
+        for date in range(7, 14):
+            model = Demo(DemoConfig(cuisine='American', service_date=f'2026-12-{date:02}').model_dump(mode='json'))
+            cutoffs = {'Dine-in': model.seating_cutoff, 'Pickup': model.order_cutoff, 'Delivery': model.order_cutoff}
             calls = []
+            hourly = {channel: [0.0]*11 for channel in cutoffs}
+            dine_rates = []
+
             def capture(rng, rate):
                 calls.append(rate)
                 return 0
-            hourly = [[0.0]*11 for _ in range(3)]
-            with patch('workflow.sample_poisson', side_effect=capture), patch.object(model, '_produce'), patch.object(model, 'assess_admission', return_value={'accepted':True}):
+
+            with patch('workflow.sample_poisson', side_effect=capture), patch.object(model, '_produce'):
                 for _ in range(660):
+                    calls.clear()
                     model._minute()
-                    index = min(10, model.minute//60-11)
-                    for channel_index, rate in enumerate(calls[-3:]):
-                        hourly[channel_index][index] += rate
-            for index, (channel, total) in enumerate([('Dine-in',model.plan['diners']/2.91),('Pickup',model.plan['pickup']),('Delivery',model.plan['delivery'])]):
-                self.assertAlmostEqual(sum(hourly[index]), total)
+                    active = [channel for channel, cutoff in cutoffs.items() if model.minute < cutoff]
+                    self.assertEqual(len(calls), len(active), model.minute)
+                    hour = model.minute//60 - model.profile['open_hour']
+                    for channel, rate in zip(active, calls):
+                        hourly[channel][hour] += rate
+                        if channel == 'Dine-in':
+                            dine_rates.append(rate)
+
+            arrivals = model.plan['expected_arrivals']
+            totals = {'Dine-in': arrivals['diners']/2.91, 'Pickup': arrivals['pickup'], 'Delivery': arrivals['delivery']}
+            for channel, total in totals.items():
+                self.assertAlmostEqual(sum(hourly[channel]), total)
                 for hour, share in enumerate(model.plan['channel_shares'][channel]):
-                    self.assertAlmostEqual(hourly[index][hour], total*share)
-            # A minute-to-minute rate does not jump at a whole-hour boundary.
-            self.assertLess(abs(calls[59*3]-calls[58*3]), .01)
+                    self.assertAlmostEqual(hourly[channel][hour], total*share)
+            for hour, share in enumerate(model.plan['hourly_shares']):
+                self.assertAlmostEqual(sum(values[hour] for values in hourly.values()), sum(totals.values())*share)
+            self.assertLess(abs(dine_rates[59]-dine_rates[58]), .01)
 
     def test_service_window_describes_actual_playback(self):
         for cuisine, title, start in [('American','Full-Day Service',11),('Indian','Dinner Service',17)]:

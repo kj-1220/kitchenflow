@@ -15,6 +15,8 @@ from restaurant import INDIAN, PROFILES, service_defaults
 from toast_data import DATA, CATALOG, BY_NAME, BATCH_SPECS, CURRY_TIKKA, forecast as toast_forecast, origin_for
 
 STEP_MINUTES = 5
+SEATING_CUTOFF_BEFORE_CLOSE = 30
+ORDER_CUTOFF_BEFORE_CLOSE = 15
 PLATFORM_NAMES = ('DoorDash', 'Uber Eats', 'Grubhub')
 CAPACITY_WINDOW = 15  # rolling resource budget; not a user-entered wait-time policy
 PERSISTENCE_CHECKS = 2
@@ -99,7 +101,11 @@ def _plan(cuisine, seats, service_date, daily_covers, pickup_orders, delivery_or
     day = date.fromisoformat(service_date)
     if cuisine == INDIAN:
         return indian_plan(seats, day, daily_covers, pickup_orders, delivery_orders)
-    return american.plan(seats, service_date, daily_covers, pickup_orders, delivery_orders)
+    profile = PROFILES[cuisine]
+    service_minutes = (profile['close_hour'] - profile['open_hour'])*60
+    return american.plan(seats, service_date, daily_covers, pickup_orders, delivery_orders,
+                         seating_minutes=service_minutes-SEATING_CUTOFF_BEFORE_CLOSE,
+                         order_minutes=service_minutes-ORDER_CUTOFF_BEFORE_CLOSE)
 
 
 def make_plan(cuisine='Indian', seats=None, service_date='2026-12-07', daily_covers=None, pickup_orders=None, delivery_orders=None):
@@ -172,8 +178,8 @@ class Demo:
         self.step_number = 0
         self.complete = False
         self.close_minute = self.profile['close_hour']*60
-        self.seating_cutoff = self.close_minute - 30
-        self.order_cutoff = self.close_minute - 15
+        self.seating_cutoff = self.close_minute - SEATING_CUTOFF_BEFORE_CLOSE
+        self.order_cutoff = self.close_minute - ORDER_CUTOFF_BEFORE_CLOSE
         self.open_at_intake_cutoff = 0
         self.open_at_close = 0
         self.tickets = []

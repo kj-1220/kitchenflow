@@ -1,6 +1,6 @@
 # KitchenFlow guide
 
-Both restaurants stop seating 30 minutes before closing and stop accepting new orders 15 minutes before closing. Indian: seating ends 8:30 PM, orders end 8:45 PM, closing 9 PM. American: seating ends 9:30 PM, orders end 9:45 PM, closing 10 PM. Accepted work continues until finished. Guest arrivals and new online offers end at their respective cutoffs.
+Both restaurants stop seating 30 minutes before closing and stop accepting new orders 15 minutes before closing. Indian: seating ends 8:30 PM, orders end 8:45 PM, closing 9 PM. American: seating ends 9:30 PM, orders end 9:45 PM, closing 10 PM. Accepted work continues until finished. Guest arrivals and new online offers end at their respective cutoffs. The American Traffic forecast counts only arrivals before those cutoffs.
 
 ## Start a service
 

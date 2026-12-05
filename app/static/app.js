@@ -798,6 +798,7 @@ function renderTraffic(profile, plan) {
 
 function renderPreset() {
   const p = entry.plan,
+    arrivals = p?.expected_arrivals || p,
     profile = {
       ...profiles[cuisine],
       hourly_shares: p?.hourly_shares || profiles[cuisine].hourly_shares,
@@ -874,8 +875,8 @@ function renderPreset() {
   $("weekly-demand").hidden = indian;
   $("kitchen-driver").textContent =
     `${profile.seats} seats · ${p ? p.dinner_cooks + " dinner cooks" : "Loading staffing…"}`;
-  $("traffic-driver").textContent = p
-    ? `Full day · ${p.diners} guests · ${p.pickup} pickups · ${p.delivery} deliveries`
+  $("traffic-driver").textContent = arrivals
+    ? `Full day · ${fmt(arrivals.diners)} guests · ${fmt(arrivals.pickup)} pickups · ${fmt(arrivals.delivery)} deliveries`
     : "Loading service plan…";
   $("kitchen-metrics").innerHTML =
     metric(profile.seats, "Dining Room Seats") +
@@ -888,9 +889,9 @@ function renderPreset() {
       )
       .join("");
   $("traffic-metrics").innerHTML =
-    metric(p ? p.diners : "…", "Dine-in guests") +
-    metric(p ? p.pickup : "…", "Pickup orders") +
-    metric(p ? p.delivery : "…", "Delivery orders");
+    metric(arrivals ? fmt(arrivals.diners) : "…", "Dine-in guests") +
+    metric(arrivals ? fmt(arrivals.pickup) : "…", "Pickup orders") +
+    metric(arrivals ? fmt(arrivals.delivery) : "…", "Delivery orders");
   renderTraffic(profile, p);
   $("hourly-inputs").innerHTML = profile.hourly_shares
     .map(
@@ -902,7 +903,7 @@ function renderPreset() {
     $("hourly-inputs").innerHTML = p.hourly
       .map(
         (r, i) =>
-          `<tr><td>${hourLabel(r.hour)}</td><td>${fmt(100 * p.hourly_shares[i])}%</td><td>${r.diners}</td><td>${fmt(p.pickup * p.channel_shares.Pickup[i])}</td><td>${fmt(p.delivery * p.channel_shares.Delivery[i])}</td></tr>`,
+          `<tr><td>${hourLabel(r.hour)}</td><td>${fmt(100 * p.hourly_shares[i])}%</td><td>${r.diners}</td><td>${fmt(arrivals.pickup * p.channel_shares.Pickup[i])}</td><td>${fmt(arrivals.delivery * p.channel_shares.Delivery[i])}</td></tr>`,
       )
       .join("");
   }
