@@ -7,8 +7,6 @@ from pathlib import Path
 
 DATA = json.loads((Path(__file__).parent/'app/data/toast_profile.json').read_text())
 CHANNEL_KEYS = {'Dine-in': 'diners', 'Pickup': 'pickup', 'Delivery': 'delivery', 'Unknown': 'unknown'}
-CURRY_TIKKA = 'Batch-cooked chicken for curry'
-CURRY_TIKKA_DISHES = frozenset(('Chicken Tikka Masala', 'Butter Chicken', 'Chicken Makhani'))
 
 
 @lru_cache(maxsize=7)
@@ -164,14 +162,13 @@ def recipe(item):
         finish = (12, 15) if any(x in n for x in ('tadka', 'kadhai', 'chili')) else (5, 8)
         ops = [('Curry burner', finish, 'continuous')]
         components = ['Curry base', 'Rice']
-        if any(x in n for x in ('lamb', 'goat', 'khasi')):
+        if any(x in n for x in ('butter chicken', 'chicken makhani', 'chicken tikka masala')):
+            ops.insert(0, ('Tandoor', (20, 30), 2))
+        elif any(x in n for x in ('lamb', 'goat', 'khasi')):
             ops.insert(0, ('Stock pot', (60, 90), 6))
         elif 'dal makhani' in n:
             ops.insert(0, ('Stock pot', (90, 120), 8))
         basis = 'Document: prepared curry base, included rice, 5–8 min continuous stirring; extra steps about 15 min.'
-        if name in CURRY_TIKKA_DISHES:
-            components.append(CURRY_TIKKA)
-            basis += ' Scenario: use shared cooked tikka from a finite tandoor batch.'
         if len(ops) > 1 and ops[0][0] == 'Stock pot':
             basis += ' Estimate: elapsed time and handling for shared long-cook preparation.'
     elif 'combo' in g:
@@ -198,9 +195,7 @@ def recipe(item):
 
 
 # Explicit batch estimates; service finishing remains separate from bulk preparation.
-BATCH_SPECS = {
-    CURRY_TIKKA: {'station': 'Tandoor', 'elapsed': (20, 30), 'hands': 16, 'yield': 8, 'positions': 8},
-}
+BATCH_SPECS = {}
 
 def separate_batch_preparation(item):
     pots = [op for op in item['steps'] if op[0] == 'Stock pot']

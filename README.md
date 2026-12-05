@@ -8,11 +8,11 @@ A classroom prototype for monitoring shared kitchen capacity and changing online
 uv run uvicorn main:app --reload
 ```
 
-Open http://127.0.0.1:8000. Use one server worker; sessions are held in memory. Choose a kitchen on your first visit. The browser remembers your kitchen, date, time range and demand scenario. The initial date is December 7, 2026.
+Open http://127.0.0.1:8000. Use one server worker; sessions are held in memory. The default is Indian, December 7, 2026, with December 1, 2025 as its historical demand baseline.
 
 ## Deploy on Vercel
 
-Import the repository with the FastAPI preset and system environment variables enabled. Vercel runs `main:app` and streams each service's five-minute snapshots to the browser. The browser keeps the run open for Play and Pause, and the server uses the same kitchen model and in-process delivery-app receivers as a local run. Use the local server for session-based API calls, experiments, calibration and the v1 skill runner.
+Import the repository with the FastAPI preset and system environment variables enabled. Vercel runs `main:app` and streams each service's five-minute snapshots to the browser. The browser keeps the run open for Play, Pause and Step, and the server uses the same kitchen model and in-process delivery-app receivers as a local run. Use the local server for session-based API calls, experiments, calibration and the v1 skill runner.
 
 ## Project files
 
@@ -41,4 +41,4 @@ Browser checks require an installed Playwright Chromium; `KITCHENFLOW_BROWSER_PA
 
 `docs/automatic_kitchen_validation.json`, `docs/browser_validation.json` and `docs/layout_validation.json` contain current checks. Software checks do not establish restaurant performance. Current waits and refused demand are reported together in the findings.
 
-`scripts/import_toast.py` imports anonymous source aggregates; raw exports stay outside the repository. `scripts/audit_productivity.py` checks finite labor/equipment accounting. `scripts/search_operating_policy.py` compares the current controller with a reference on identical offered demand. Generated comparison caches are disposable.
+`scripts/import_toast.py` imports anonymous source aggregates; raw exports stay outside the repository. `scripts/audit_productivity.py` checks finite labor/equipment accounting. `scripts/search_operating_policy.py` compares schedule-based admission with a pressure-only reference on identical offered demand. Generated comparison caches are disposable.

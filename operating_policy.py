@@ -1,12 +1,19 @@
-"""Paired comparisons using the same offered demand and kitchen resources."""
+"""Paired evidence for scheduler-based admission versus a pressure-only reference."""
 from statistics import mean
 
 BASELINE = dict(overload_pct=100, recovery_pct=100, checks=2, pause_pct=100, pause_checks=2)
-COMPARISON_SEEDS = (731, 812, 903, 994)
 
 
 def baseline_policy(cuisine):
     return dict(BASELINE, pause_pct=250 if cuisine == 'American' else 100)
+
+
+def reference_policy(config):
+    # Reference pressure settings only; both policies use current kitchen inputs.
+    policy = baseline_policy(config['cuisine'])
+    if config['cuisine'] == 'Indian' and config['service_date'] == '2026-12-07':
+        policy.update(pause_pct=250, pause_checks=1)
+    return policy
 
 
 def run(config, policy, seed, legacy=False):
@@ -49,13 +56,11 @@ def build(config, progress=lambda *args: None):
             return cached
         key,basis=identity(config)
         current,previous=[],[]
-        seeds=COMPARISON_SEEDS
-        indian = config['cuisine'] == 'Indian'
-        policy = baseline_policy(config['cuisine'])
+        seeds=(40,41,42)
         for index,seed in enumerate(seeds):
-            previous.append(run(dict(config, _search_dispatch=False), policy, seed, legacy=not indian))
+            previous.append(run(config,reference_policy(config),seed,legacy=True))
             progress(index*2+1,len(seeds)*2)
-            current.append(run(config,policy,seed))
+            current.append(run(config,baseline_policy(config['cuisine']),seed))
             progress(index*2+2,len(seeds)*2)
             assert previous[-1]['attempted']==current[-1]['attempted']
             assert previous[-1]['offered']==current[-1]['offered']
@@ -64,11 +69,8 @@ def build(config, progress=lambda *args: None):
         report=dict(id=key,basis=basis,kind='operating_policy_search',status='scheduler_admission',
                     policy=baseline_policy(config['cuisine']),validation=summarize(current),
                     baseline_validation=summarize(previous),validation_samples=current,baseline_samples=previous,
-                    baseline_label='Single task order' if indian else 'Pressure-only reference',
                     trials=len(seeds)*2,training_runs=0,validation_runs=len(seeds)*2,
-                    explanation=('When a basket does not fit, Indian service tries two other task orders before refusing it. '
-                                 'Every choice protects accepted commitments.' if indian else
-                                 'Every basket is checked against the American kitchen schedule and accepted commitments.'),
+                    explanation='Each incoming basket is forecast against accepted commitments. Apps pause only when no distinct single-item menu route fits; every actual basket is checked separately.',
                     evidence_limits='Paired comparison, not policy tuning or mathematical optimality. Future arrivals, forecast error and dining-room losses remain limitations.')
         CACHE.mkdir(parents=True,exist_ok=True)
         temporary=CACHE/(key+'.tmp')

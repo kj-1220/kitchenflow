@@ -122,7 +122,7 @@ def inspect_live_layout(page):
         page.set_viewport_size({'width': width, 'height': 1000})
         geometry = page.evaluate("""() => {
             const strip = document.querySelector('.playback-strip').getBoundingClientRect();
-            const controls = [...document.querySelectorAll('#playback-strip .playback-actions button:not([hidden])')];
+            const controls = [...document.querySelectorAll('#playback-strip .playback-actions button, #playback-strip .playback-actions select')];
             return {width: innerWidth,
                 horizontal_overflow: document.documentElement.scrollWidth > innerWidth,
                 controls_contained: controls.every(e => {
@@ -166,7 +166,7 @@ def validate():
             randomness.set_default_timeout(20000)
             new_seeds = []
             for _ in range(2):
-                randomness.goto(base+'/simulation?cuisine=Indian')
+                randomness.goto(base)
                 randomness.wait_for_function('entry?.plan && !entry.busy')
                 randomness.click('#run')
                 randomness.wait_for_function('current && !entry.busy')
@@ -176,27 +176,11 @@ def validate():
             randomness.click('#replay')
             randomness.wait_for_function('current && !entry.busy')
             assert randomness.evaluate('current.config.seed') == new_seeds[1]
-            assert randomness.locator('#step, #speed').count() == 0
-            randomness.get_by_role('button', name='Return to Settings').click()
-            assert randomness.locator('#setup').is_visible()
-            assert randomness.evaluate('!playing && current === null && !entry.snapshot')
-            randomness.click('#run')
-            randomness.wait_for_function('playing && current?.step > 0')
-            randomness.set_viewport_size({'width': 390, 'height': 640})
-            randomness.get_by_role('link', name='KitchenFlow home').click()
-            assert randomness.evaluate("""() => {
-                const field = document.querySelector('#time-range');
-                const rect = field.getBoundingClientRect();
-                return document.activeElement === field && rect.top >= 0 && rect.bottom <= innerHeight;
-            }""")
-            assert randomness.evaluate('!playing && !current && !entry.snapshot')
-            assert randomness.locator('#setup').is_visible()
-            assert randomness.locator('#run').is_enabled()
             randomness.close()
             inspect_layout(browser, base)
             ranges = browser.new_page(viewport={'width': 390, 'height': 1000})
             ranges.set_default_timeout(120000)
-            ranges.goto(base+'/simulation?cuisine=Indian')
+            ranges.goto(base)
             ranges.wait_for_function('entry?.plan')
             ranges.locator('.restaurant-switch label:has([value="American"])').click()
             ranges.wait_for_function('entry?.cuisine === "American" && entry.plan')
@@ -245,8 +229,6 @@ def validate():
             page.set_default_timeout(120000)
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.goto(base)
-            page.locator('#choose-profile').wait_for()
-            page.locator('.restaurant-switch label:has([value="Indian"])').click()
             page.wait_for_function("entry?.plan && !document.getElementById('run').disabled")
             assert page.locator('[name=restaurant]:checked').input_value() == 'Indian'
             assert page.locator('#service-date').input_value() == '2026-12-07'
@@ -259,7 +241,7 @@ def validate():
                     page.click('#play')
 
             def step():
-                page.evaluate('advance()')
+                page.click('#step')
                 page.wait_for_function('!entry.busy')
 
             page.click('#run')
@@ -294,15 +276,14 @@ def validate():
             assert page.evaluate('current.complete && current.kitchen.open_tickets === 0')
             assert {'Busy Mode', 'Closed'} <= seen
             assert page.locator('#closing-outcomes').is_visible()
-            assert page.locator('#closing #order-outcomes').is_visible()
             assert page.locator('.agent-decision').count() == 0
             assert page.locator('.prototype-purpose').count() == 0
             recovery = page.evaluate('current.kitchen.service_recovery')
             page.click('#tab-results')
             assert page.locator('#result-recovery').inner_text() == str(recovery['required'])
             assert page.locator('#result-within-limit').inner_text() == str(recovery['completed_before_limit'])
-            assert 'could not fit the schedule' not in page.locator('#work-results').inner_text()
-            assert 'includes' in page.locator('#closing-outcomes').inner_text()
+            assert page.locator('#refusal-reasons').is_visible()
+            assert 'could not fit the schedule' in page.locator('#refusal-reasons').inner_text()
             summary = page.locator('#closing-summary').inner_text()
             print(summary, flush=True)
             assert page.evaluate('current.pending_controls === 0 && current.pending_notifications === 0')
@@ -322,13 +303,13 @@ def validate():
                 stress_id = stress.evaluate('current.session_id')
             stress_model = main.sessions[stress_id]['demo']
             stress_model.new_task('Packing', 120, 120)
-            stress.evaluate('advance()')
+            stress.click('#step')
             stress.wait_for_function('!entry.busy')
             assert stress.locator('.app-intake').all_text_contents() == ['Paused']*3
             stress.locator('#live-overview').screenshot(path=str(ROOT/'presentation/assets/live-service.png'))
             stress_recovered = False
             for _ in range(30):
-                stress.evaluate('advance()')
+                stress.click('#step')
                 stress.wait_for_function('!entry.busy')
                 if stress.locator('.app-intake').all_text_contents() in (['Busy Mode']*3, ['Accepting Orders']*3):
                     stress_recovered = True
@@ -389,7 +370,7 @@ def validate():
             inspect_live_layout(page)
             assert page.locator('.app-intake').all_text_contents() == ['Busy Mode']*3
             assert page.evaluate('current.pending_controls === 0 && current.pending_notifications === 0')
-            # Pause holds the displayed clock and Replay resets the run.
+            # Pause blocks automatic playback, Step advances exactly once, Replay resets.
             at = page.evaluate('current.step')
             page.wait_for_timeout(800)
             assert page.evaluate('current.step') == at
@@ -415,16 +396,15 @@ def validate():
             assert page.evaluate('current.complete && current.pending_controls > 0')
             assert page.evaluate('current.intake_closed && current.ordering_controls["Uber Eats"].state !== "Closed" && current.ordering_controls["Uber Eats"].pending')
             assert page.locator('.app-intake').nth(1).inner_text() != 'Closed'
-            assert page.locator('#retry-updates').is_visible()
+            assert page.locator('#step').inner_text() == 'Retry Updates'
             failure['enabled'] = False
-            page.click('#retry-updates')
-            page.wait_for_function('!entry.busy')
+            step()
             assert page.evaluate('current.pending_controls === 0 && current.pending_notifications === 0')
             assert page.locator('#playback-strip').is_hidden()
             assert page.locator('#closing-actions #replay').is_enabled()
-            assert page.locator('#closing-actions #return-to-setup').inner_text() == 'Return to Settings'
+            assert page.locator('#closing-actions #return-to-setup').inner_text() == 'Return to Run Menu'
             assert page.locator('#play').is_disabled()
-            assert page.locator('#retry-updates').is_hidden()
+            assert page.locator('#step').is_disabled()
             page.click('#return-to-setup')
             assert page.evaluate('current === null && entry.snapshot === null && !playing')
             assert page.locator('#setup').is_visible()

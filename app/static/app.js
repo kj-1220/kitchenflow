@@ -11,14 +11,13 @@ const esc = (value) =>
   );
 const runs = new Map();
 let profiles = null,
-  cuisine = null,
+  cuisine = "Indian",
   page = "simulation",
   entry = null,
   current = null,
   streamPlayback = false,
   playing = false,
   timer = null;
-const playbackIntervalMs = 180;
 const defaultDate = "2026-12-07";
 const defaultTimeRange = (restaurant) => restaurant === "Indian" ? "dinner" : "all_day";
 function hourLabel(hour) {
@@ -50,52 +49,6 @@ async function readJSON(r) {
 async function request(path, body) {
   return readJSON(await post(path, body));
 }
-
-function localPlayback(session) {
-  const path = `/api/demo/${session}/step`;
-  const frames = [];
-  let pending = null;
-  let failure = null;
-  let complete = false;
-  let filling = false;
-
-  function loadFrame() {
-    pending ??= request(path, {}).then((frame) => {
-      frames.push(frame);
-      complete = frame.complete;
-    }).catch((error) => {
-      failure = error;
-    }).finally(() => {
-      pending = null;
-    });
-    return pending;
-  }
-
-  return {
-    async next() {
-      if (!frames.length && !failure && !complete) await loadFrame();
-      if (frames.length) return frames.shift();
-      if (failure) {
-        const error = failure;
-        failure = null;
-        throw error;
-      }
-      return request(path, {});
-    },
-    async fill(isPlayingFast) {
-      if (filling) return;
-      filling = true;
-      try {
-        // Leave enough queued frames to cover a burst of slow requests.
-        while (isPlayingFast() && frames.length < 96 && !failure && !complete)
-          await loadFrame();
-      } finally {
-        filling = false;
-      }
-    },
-  };
-}
-
 function openPlayback(config) {
   const abort = new AbortController();
   // Buffer incoming steps while the service controls are paused.
@@ -136,7 +89,7 @@ function controls() {
   const busy = !!entry?.busy;
   const date = $("service-date");
   const weekday = (new Date(date.value + "T12:00:00Z").getUTCDay() + 6) % 7;
-  const closed = !!profiles?.[cuisine]?.closed_weekdays.includes(weekday);
+  const closed = !!profiles?.[cuisine].closed_weekdays.includes(weekday);
   date.setCustomValidity(
     closed ? "Indian service is closed on Tuesdays. Choose another date." : "",
   );
@@ -145,11 +98,12 @@ function controls() {
   $("play").disabled = (busy && !playing) || !current || current.complete;
   const pending =
     current && (current.pending_controls || current.pending_notifications);
-  $("retry-updates").hidden = !(current?.complete && pending);
-  $("retry-updates").disabled = busy;
+  $("step").disabled = busy || !current || (current.complete && !pending);
+  $("step").textContent =
+    current?.complete && pending ? "Retry Updates" : "Next 5 min";
   $("replay").disabled = busy || !current;
-  if (busy && !current) $("run").after($("return-to-setup"));
-  $("return-to-setup").hidden = !current && !busy;
+  $("edit-run").disabled = busy;
+  $("return-to-setup").disabled = busy;
   $("play").textContent = playing ? "Pause" : "Play";
   $("mode").textContent = current?.complete
     ? "Complete"
@@ -162,15 +116,9 @@ function pause() {
   clearTimeout(timer);
   controls();
 }
-function schedule(startedAt = performance.now()) {
+function schedule() {
   clearTimeout(timer);
-  if (playing) {
-    const selected = entry;
-    const local = selected?.local;
-    local?.fill(() => playing && entry === selected && selected.local === local);
-    const delay = playbackIntervalMs - (performance.now() - startedAt);
-    timer = setTimeout(tick, Math.max(0, delay));
-  }
+  if (playing) timer = setTimeout(tick, Number($("speed").value));
 }
 function renderPlan() {
   $("sources").innerHTML = '<a href="/documentation" target="_blank" rel="noopener noreferrer">Model and data guide</a>';
@@ -257,9 +205,10 @@ function closingView(done) {
   if (done) $("closing").insertBefore(outcomes, $("closing-actions"));
   else document.querySelector(".delivery-status-panel").append(outcomes);
   const actions = done ? $("closing-actions") : document.querySelector("#playback-strip .playback-actions");
-  for (const id of ["return-to-setup", "replay"]) {
+  for (const id of ["replay"]) {
     if ($(id).parentElement !== actions) actions.append($(id));
   }
+  $("edit-run").textContent = "Settings";
   $("replay").textContent = done ? "Replay Service" : "Replay";
   $("playback-strip").hidden = done && !(current?.pending_controls || current?.pending_notifications);
   $("run-setup").hidden = false;
@@ -408,6 +357,7 @@ function render(d) {
   $("orders-refused").textContent = `${fmt(demand.unavailable || 0)} (${demand.attempted ? fmt(100 * (demand.unavailable || 0) / demand.attempted) : 0}%)`;
   $("result-accepted").textContent = `${fmt(demand.accepted || 0)} / ${fmt(demand.attempted || 0)}`;
   $("result-refused").textContent = fmt(demand.unavailable || 0);
+  $("refusal-reasons").textContent = `Not accepted: ${fmt(demand.schedule_declined || 0)} could not fit the schedule · ${fmt(demand.provider_unavailable || 0)} while apps were unavailable · ${fmt(demand.closed || 0)} after intake closed${demand.direct_pickup_refused ? " · " + fmt(demand.direct_pickup_refused) + " direct pickups declined" : ""}.`;
   $("ordering-dine-in").textContent = `${k.open_dine_in} open`;
   $("ordering-pickup").textContent = `${k.open_pickup} open`;
   $("ordering-delivery").textContent = `${k.open_delivery} open`;
@@ -573,11 +523,11 @@ const paragraphs = (lines) =>
 const menuDescriptions = {
   "Chicken Tikka Masala": [
     "Curries",
-    "Batch-cooked tikka finishes to order in curry sauce. Served with rice.",
+    "Raw tikka roasts in the tandoor, then finishes in curry base with rice.",
   ],
   "Butter Chicken / Chicken Makhani": [
     "Curries",
-    "Uses the shared tikka batch, with its own sauce finish and rice.",
+    "Uses the same roasted tikka, curry burner and rice as Chicken Tikka Masala.",
   ],
   "Chicken Madras": [
     "Curries",
@@ -706,7 +656,7 @@ function renderMenu(profile, indian) {
           "Pickup and Delivery",
           "2–8 items per order (estimated). Rice is included with curries.",
         ],
-        ["Handoff", "Plating · based on dishes to plate. Pickup and delivery packing · 20 sec per ticket."],
+        ["Handoff", "Plating · 5 min per ticket. Packing · 2–5 min per order."],
       ]
     : [
         [
@@ -728,8 +678,7 @@ function renderMenu(profile, indian) {
   $("menu-notes").innerHTML = paragraphs(
     indian
       ? [
-          "Standalone tandoor dishes and appetizers cook from raw. Three chicken curries use batch-cooked tikka. Waiting naan share loads of up to 12.",
-          "Compatible servings can share a steamer load of up to seven or a fryer basket of up to three. These are estimates from comparable equipment.",
+          "Tandoor meats and appetizers cook from raw. Curries use prepared bases; naan is shaped, baked and finished to order.",
           "Preparation times include estimates. Queueing and ticket handoff are separate.",
         ]
       : [
@@ -991,7 +940,7 @@ function viewURL(
   timeRange = (restaurant === cuisine && entry?.timeRange) || defaultTimeRange(restaurant),
 ) {
   const params = new URLSearchParams({ cuisine: restaurant });
-  params.set("date", date);
+  if (date !== defaultDate) params.set("date", date);
   params.set("scenario", scenario);
   params.set("range", timeRange);
   return "/" + destination + "?" + params.toString();
@@ -1006,44 +955,26 @@ async function showRoute() {
   ++routeVersion;
   pause();
   const params = new URLSearchParams(location.search);
-  let saved;
-  try {
-    saved = JSON.parse(localStorage.getItem("kitchenflow.settings"));
-  } catch {
-    // Explicit settings in the URL also work when storage is unavailable.
-  }
-  const requested = params.get("cuisine");
-  cuisine = [requested, saved?.cuisine].find(value => value === "Indian" || value === "American");
+  cuisine = params.get("cuisine") === "American" ? "American" : "Indian";
   page = location.pathname.slice(1);
   if (!Object.hasOwn(pages, page)) page = "simulation";
-  $("choose-profile").hidden = !!cuisine;
-  if (!cuisine) {
-    document.querySelectorAll('[name="restaurant"]').forEach(radio => radio.checked = false);
-    for (const name of Object.keys(pages)) $("page-" + name).hidden = true;
-    return;
-  }
-  if (saved?.cuisine !== cuisine) saved = null;
-  let date = params.get("date") || saved?.date || defaultDate;
+  let date = params.get("date") || defaultDate;
   $("service-date").value = date;
   $("service-date").setCustomValidity("");
-  if (!$("service-date").value || !$("service-date").checkValidity()) date = defaultDate;
+  if (!$("service-date").checkValidity()) date = defaultDate;
   const scenario =
-    (params.get("scenario") || saved?.scenario) === "dinner_rush" ? "dinner_rush" : "expected";
+    params.get("scenario") === "dinner_rush" ? "dinner_rush" : "expected";
   $("service-date").value = date;
   $("scenario").value = scenario;
-  const range = params.get("range") || saved?.timeRange;
-  const timeRange = ["all_day", "afternoon", "dinner"].includes(range) ? range : defaultTimeRange(cuisine);
+  const timeRange = ["all_day", "afternoon", "dinner"].includes(
+    params.get("range"),
+  )
+    ? params.get("range")
+    : defaultTimeRange(cuisine);
   $("time-range").value = timeRange;
-  try {
-    localStorage.setItem("kitchenflow.settings", JSON.stringify({cuisine, date, scenario, timeRange}));
-  } catch {
-    // Keep the full setup in this tab's URL as a fallback.
-  }
-  history.replaceState(null, "", viewURL(page, cuisine, date, scenario, timeRange) + location.hash);
   const key = [cuisine, date, scenario, timeRange].join("|");
   if (!runs.has(key))
     runs.set(key, {
-      key,
       cuisine,
       date,
       scenario,
@@ -1103,7 +1034,7 @@ async function showRoute() {
   }
 }
 document.addEventListener("click", (event) => {
-  const link = event.target.closest("a[data-page], a[data-home]");
+  const link = event.target.closest("a[data-page]");
   if (
     !link ||
     event.button !== 0 ||
@@ -1114,30 +1045,20 @@ document.addEventListener("click", (event) => {
   )
     return;
   event.preventDefault();
-  if (link.hasAttribute("data-home") && entry) {
-    if (page !== "simulation") navigate(viewURL("simulation"));
-    returnToRunMenu();
-    return;
-  } else {
-    navigate(link.pathname + link.search);
-  }
+  navigate(link.pathname + link.search);
   window.scrollTo(0, 0);
 });
 document
   .querySelectorAll('[name="restaurant"]')
   .forEach(
-    (radio) => (radio.onchange = () => {
-      if (cuisine) return navigate(viewURL(page, radio.value));
-      const url = new URL(location.href);
-      url.searchParams.set("cuisine", radio.value);
-      navigate(url.pathname + url.search);
-    }),
+    (radio) => (radio.onchange = () => navigate(viewURL(page, radio.value))),
   );
 window.addEventListener("popstate", showRoute);
 function changeService() {
   controls();
   if (
     entry &&
+    !current?.complete &&
     $("service-date").value &&
     ($("service-date").validity.valid || $("service-date").validity.customError)
   )
@@ -1205,7 +1126,6 @@ async function start(replay = false, autoplay = !replay) {
     let result;
     if (streamPlayback) {
       playback = openPlayback(config);
-      selected.openingPlayback = playback;
       result = await readPlayback(playback);
       await selected.playback?.cancel().catch(() => {});
       selected.playback = playback;
@@ -1213,11 +1133,10 @@ async function start(replay = false, autoplay = !replay) {
       result = await request("/api/demo", config);
     }
     selected.session = result.session_id;
-    selected.local = selected.session ? localPlayback(selected.session) : null;
     selected.snapshot = result;
     selected.calibration = result.calibration;
+    renderCalibration(result.calibration);
     if (entry === selected) {
-      renderCalibration(result.calibration);
       $("activity").replaceChildren();
       showMonitor(true);
       render(result);
@@ -1229,7 +1148,6 @@ async function start(replay = false, autoplay = !replay) {
     playback?.cancel().catch(() => {});
     if (entry === selected) status(error.message, true);
   } finally {
-    selected.openingPlayback = null;
     selected.busy = false;
     controls();
     if (
@@ -1260,7 +1178,7 @@ async function advance() {
     const beforeMinute = selected.snapshot.kitchen.minute;
     selected.snapshot = selected.playback
       ? await readPlayback(selected.playback)
-      : await selected.local.next();
+      : await request("/api/demo/" + selected.session + "/step", {});
     if (entry === selected) {
       render(selected.snapshot);
       if (
@@ -1287,10 +1205,8 @@ async function advance() {
 }
 async function tick() {
   if (!playing || page !== "simulation") return;
-  const selected = entry;
-  const startedAt = performance.now();
   await advance();
-  if (entry === selected) schedule(startedAt);
+  schedule();
 }
 $("setup").onsubmit = async (event) => {
   event.preventDefault();
@@ -1314,16 +1230,12 @@ $("setup").onsubmit = async (event) => {
   await start();
 };
 function returnToRunMenu() {
-  if (!entry) return;
+  if (!entry || entry.busy) return;
   pause();
-  entry.openingPlayback?.cancel().catch(() => {});
   entry.playback?.cancel().catch(() => {});
-  if (entry.snapshot || entry.busy) {
-    // A request from the interrupted service can finish after setup reopens.
-    const {key, cuisine, date, scenario, timeRange, plan} = entry;
-    entry = {key, cuisine, date, scenario, timeRange, plan, snapshot: null, busy: false};
-    runs.set(key, entry);
-  }
+  entry.playback = null;
+  entry.snapshot = null;
+  entry.session = null;
   resetMonitor();
   renderPreset();
   status();
@@ -1334,6 +1246,14 @@ function returnToRunMenu() {
   $("time-range").focus({ preventScroll: true });
 }
 $("return-to-setup").onclick = returnToRunMenu;
+$("edit-run").onclick = () => {
+  if (entry?.busy) return;
+  if (current?.complete) return returnToRunMenu();
+  pause();
+  $("run-setup").open = true;
+  $("run-setup").scrollIntoView({ block: "start" });
+  $("time-range").focus({ preventScroll: true });
+};
 $("play").onclick = () => {
   if (playing) pause();
   else {
@@ -1341,8 +1261,12 @@ $("play").onclick = () => {
     tick();
   }
 };
-$("retry-updates").onclick = advance;
+$("step").onclick = () => {
+  pause();
+  advance();
+};
 $("replay").onclick = () => start(true);
+$("speed").onchange = schedule;
 
 function renderCalibration(report) {
   const target = $("calibration-evidence");
@@ -1357,7 +1281,7 @@ function renderCalibration(report) {
   const rows = [["service_completed","Completed without cancel / comp breach"],["cancel_comp_required","Cancel / comp needed"],["completed","Completed kitchen tickets"],["accepted","Online orders accepted"],["refused","Online orders not accepted"],["unseated_guests","Guests left before seating"],["maximum","Longest ticket time (min)"],["p90","90th-percentile ready time (min)"],["overrun","Kitchen minutes after closing"]];
   const average = value => Number(value).toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1});
   target.innerHTML = `<p>Incoming orders are checked against the actual production schedule and accepted commitments.</p>
-    <div class="scroll"><table class="policy-comparison"><caption>Average per service · ${report.baseline_samples.length} runs per policy</caption><thead><tr><th scope="col">Measure</th><th scope="col">Current policy</th><th scope="col">${esc(report.baseline_label)}</th></tr></thead><tbody>
+    <div class="scroll"><table class="policy-comparison"><caption>Average per service · ${report.baseline_samples.length} runs per policy</caption><thead><tr><th scope="col">Measure</th><th scope="col">Current policy</th><th scope="col">Pressure-only reference</th></tr></thead><tbody>
     ${rows.map(([key,label])=>`<tr><th scope="row">${label}</th><td>${average(report.validation[key])}</td><td>${average(report.baseline_validation[key])}</td></tr>`).join("")}
     </tbody></table></div>`;
 }
@@ -1370,7 +1294,6 @@ async function initialize() {
     profiles = config.profiles;
     streamPlayback = config.stream_playback;
     await showRoute();
-    if (location.hash === "#run-setup" && page === "simulation" && entry && !entry.snapshot && !entry.busy) returnToRunMenu();
   } catch (error) {
     $("load-error").textContent = error.message;
     $("load-error").hidden = false;

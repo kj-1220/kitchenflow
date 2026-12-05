@@ -22,7 +22,7 @@ Potential lessons to explain using the real iteration record: guests are not tic
 
 ## 3. Working prototype — 3 minutes
 
-Use the default Indian service on December 7, 2026. Start with `uvicorn main:app --host 127.0.0.1 --port 8000`, open Kitchen Monitor, and press **Start Service**. Use **Pause** to explain a change and **Play** to continue. Show:
+Use the default Indian service on December 7, 2026. Start with `uvicorn main:app --host 127.0.0.1 --port 8000`, open Kitchen Monitor, and press **Start Service**. Use **Next 5 min** to explain each change. Show:
 
 1. Shared kitchen work and the limiting resource.
 2. The Kitchen Status reason and delivery-app cards.

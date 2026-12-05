@@ -31,12 +31,12 @@ page = '''<!doctype html>
 @media(max-width:640px){main{padding:20px 16px}header{gap:14px}nav{gap:16px}.intro{margin-top:32px}summary{font-size:17px}th,td{padding:10px 12px}h2{font-size:22px}}
 @media print{body{background:white}main{max-width:none;padding:0}header nav,.tools,.jump,footer{display:none}details{break-inside:auto}summary{break-after:avoid}.table-scroll{overflow:visible}a{color:inherit}}
 </style></head><body><main>
-<header><a class="wordmark" href="/#run-setup" aria-label="KitchenFlow home">KitchenFlow</a><nav aria-label="Main navigation"><a href="/simulation">Kitchen Monitor</a><a href="/menu">Menu</a><a href="/kitchen">Kitchen</a><a href="/traffic">Traffic</a></nav></header>
+<header><a class="wordmark" href="/simulation?cuisine=Indian">KitchenFlow</a><nav aria-label="Main navigation"><a href="/simulation?cuisine=Indian">Kitchen Monitor</a><a href="/menu?cuisine=Indian">Menu</a><a href="/kitchen?cuisine=Indian">Kitchen</a><a href="/traffic?cuisine=Indian">Traffic</a></nav></header>
 <div class="intro"><h1>KitchenFlow guide</h1></div>
 <article><div class="tools"><button type="button" id="expand-all">Expand all topics</button><button type="button" id="print-guide">Print guide</button></div>
 <details class="jump"><summary>Find a topic</summary><div class="jump-links">TOC</div></details>
 CONTENT
-</article><footer><p>Delivery-app documentation: <a href="https://merchants.doordash.com/en-us/learning-center/restaurant-staffing-shortages" target="_blank" rel="noopener">DoorDash</a> · <a href="https://merchants.ubereats.com/us/en/academy/storefront/" target="_blank" rel="noopener">Uber Eats</a> · <a href="https://developer.grubhub.com/docs/7tziHSmyEsGZuUXGGr36mT/busy-mode-intervals" target="_blank" rel="noopener">Grubhub</a></p><p><a href="/restaurant-assumptions.pdf" target="_blank" rel="noopener">Restaurant operating inputs (PDF)</a> · <a href="/simulation">Return to Kitchen Monitor</a></p></footer>
+</article><footer><p>Delivery-app documentation: <a href="https://merchants.doordash.com/en-us/learning-center/restaurant-staffing-shortages" target="_blank" rel="noopener">DoorDash</a> · <a href="https://merchants.ubereats.com/us/en/academy/storefront/" target="_blank" rel="noopener">Uber Eats</a> · <a href="https://developer.grubhub.com/docs/7tziHSmyEsGZuUXGGr36mT/busy-mode-intervals" target="_blank" rel="noopener">Grubhub</a></p><p><a href="/restaurant-assumptions.pdf" target="_blank" rel="noopener">Restaurant operating inputs (PDF)</a> · <a href="/simulation?cuisine=Indian">Return to Kitchen Monitor</a></p></footer>
 </main><script>
 const topics=()=>[...document.querySelectorAll('article details:not(.jump)')];
 const toggle=document.getElementById('expand-all');

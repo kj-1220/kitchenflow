@@ -18,10 +18,8 @@ class ProductivityAccountingTests(unittest.TestCase):
                 if name == 'Garlic Naan':
                     self.assertEqual(sum(s['equipment_minutes'] for s in result['service_stages']),5)
                     self.assertEqual(sum(s['hands_on_minutes'] for s in result['service_stages']),3)
-                elif name == 'Bone-In Tandoori Chicken':
+                else:
                     tandoor=result['service_stages'][0]
                     self.assertEqual(tandoor['station'],'Tandoor')
                     self.assertTrue(20 <= tandoor['equipment_minutes'] <= 30)
                     self.assertLess(tandoor['hands_on_minutes'],tandoor['equipment_minutes'])
-                else:
-                    self.assertEqual([s['station'] for s in result['service_stages']], ['Curry burner'])
